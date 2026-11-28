@@ -1,0 +1,18 @@
+# veri (Kaggle'dan indirilir, boyut sınırı nedeniyle repoda yok)
+data/*.csv
+data/*.zip
+
+# büyük ara çıktılar
+outputs/models/
+
+# makaleler telifli, repoya girmez
+literature/*.pdf
+
+# ortam
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db

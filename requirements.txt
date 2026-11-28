@@ -1,0 +1,14 @@
+numpy>=1.26
+pandas>=2.2
+scikit-learn>=1.5
+imbalanced-learn>=0.12
+xgboost>=2.1
+optuna>=4.0
+shap>=0.46
+matplotlib>=3.9
+seaborn>=0.13
+joblib>=1.4
+jupyter
+ipykernel
+nbformat
+nbconvert

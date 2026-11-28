@@ -1,0 +1,63 @@
+# Kredi Kartı Sahtekarlığı Tespitinde Makine Öğrenmesi Yöntemlerinin Karşılaştırılması
+
+BİM 535 Makineli Öğrenme (Erciyes Üniversitesi, Bilgisayar Mühendisliği A.B.D.) final uygulama ödevi.
+
+Kaggle kredi kartı sahtekarlığı veri setinde Lojistik Regresyon, Random Forest ve XGBoost; dört sınıf dengesizliği stratejisi (yok, sınıf ağırlığı, SMOTE, rastgele alt örnekleme) ve Optuna ile hiperparametre ayarı altında karşılaştırılır. Ana metrik PR-AUC'dir.
+
+## Veri seti
+
+- Kaynak: [Credit Card Fraud Detection (Kaggle, mlg-ulb)](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud)
+- Eylül 2013, Avrupalı kart sahiplerinin iki günlük işlemleri: 284.807 işlem, 492 sahtekarlık (%0,17)
+- V1–V28 PCA bileşenleri, `Time`, `Amount`, `Class` (1 = sahtekarlık)
+- Lisans: Open Database License (DbCL v1.0)
+
+Veri boyutu (150 MB) nedeniyle repoda yoktur. Kaggle'dan indirip `data/creditcard.csv` olarak koyun.
+Kullanılan dosyanın SHA-256 özeti: `76274b691b16a6c49d3f159c883398e03ccd6d1ee12d9d8ee38f4b4b98551a89`
+
+## Kurulum
+
+```bash
+python -m venv .venv
+# Windows
+.venv\Scripts\activate
+# Linux / macOS
+source .venv/bin/activate
+
+pip install -r requirements.txt
+```
+
+XGBoost, NVIDIA GPU ve CUDA sürücüsü varsa GPU'da çalışır; yoksa CPU'ya düşer.
+
+## Çalıştırma
+
+Notebook'ları sırayla çalıştırın. Her biri grafiklerini `outputs/figures/` altına PNG (300 dpi) ve PDF, tablolarını `outputs/tables/` altına CSV olarak kaydeder.
+
+| Notebook | İçerik |
+| --- | --- |
+| `01_eda.ipynb` | Keşifsel veri analizi (grafik 1–6) |
+| `02_baseline.ipynb` | 3 model × 4 strateji taban deneyleri |
+| `03_tuning.ipynb` | Optuna ile hiperparametre ayarı |
+| `04_evaluation.ipynb` | Test değerlendirmesi, eşik ayarı, SHAP |
+
+## Deney tasarımı
+
+1. Yinelenen 1.081 satır silinir; stratified %80 eğitim / %20 test bölmesi (`random_state=42`).
+2. `Time` ve `Amount` RobustScaler ile ölçeklenir.
+3. SMOTE ve alt örnekleme yalnızca eğitim katlarında, `imblearn.Pipeline` içinde uygulanır (veri sızıntısı yok).
+4. 5 katlı stratified çapraz doğrulama; ana metrik PR-AUC (average precision).
+5. Test seti yalnızca en son, bir kez kullanılır.
+
+## Klasör yapısı
+
+```text
+data/           creditcard.csv (Kaggle'dan indirilir)
+notebooks/      01–04 notebook'ları
+src/            config, veri, model, değerlendirme ve grafik kodu
+outputs/
+  figures/      grafikler (png + pdf)
+  tables/       sonuç tabloları (csv)
+```
+
+## Yapay zeka kullanımı
+
+Kodun ve grafiklerin hazırlanmasında Claude (Anthropic) yapay zeka asistanından yararlanılmıştır. Deney tasarımı, sonuçların yorumu ve rapor yazarın sorumluluğundadır.
