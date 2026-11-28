@@ -21,7 +21,7 @@ def set_style():
         "font.family": "DejaVu Sans",
         "font.size": 10,
         "axes.titlesize": 12,
-        "axes.titleweight": "semibold",
+        "axes.titleweight": "bold",
         "axes.titlelocation": "left",
         "axes.titlepad": 10,
         "axes.labelsize": 10,
@@ -192,7 +192,7 @@ def plot_correlation(df):
     top2 = with_class.abs().sort_values(ascending=False).index[:2].tolist()
     fig.suptitle(f"V bileşenleri birbirinden bağımsız; sınıfla en güçlü ilişki "
                  f"{top2[0]} ve {top2[1]}'te", x=0.06, ha="left", fontsize=12,
-                 fontweight="semibold", y=1.0)
+                 fontweight="bold", y=1.0)
     return save(fig, "fig04_correlation")
 
 
@@ -234,7 +234,7 @@ def plot_top_features(df, k=8):
     fig.tight_layout(rect=(0, 0, 1, 0.88))
     fig.legend(handles=handles, loc="upper right", ncol=2, bbox_to_anchor=(0.99, 0.985))
     fig.suptitle(f"{top[0]}, {top[1]} ve {top[2]} iki sınıfı en net ayıran özellikler",
-                 x=0.01, ha="left", fontsize=12, fontweight="semibold", y=0.985)
+                 x=0.01, ha="left", fontsize=12, fontweight="bold", y=0.985)
     fig.text(0.01, 0.915, "Sınıflar arası Kolmogorov-Smirnov istatistiğine göre ilk 8 özellik; "
              "her panelde uç %1'lik kısım gösterilmedi", fontsize=9, color=C.INK_2)
     return save(fig, "fig05_top_features")
@@ -276,3 +276,119 @@ def plot_tsne(df, n_normal=3000, seed=C.SEED):
     subtitle(ax, "10 en yakın komşusunun çoğu sahtekarlık olan noktaların oranı; "
                  "özellikler standartlaştırıldı")
     return save(fig, "fig06_tsne")
+
+
+# ================================================================ YÖNTEM
+def _box(ax, x, y, w, h, title, sub, strong=False):
+    from matplotlib.patches import FancyBboxPatch
+    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=1.2",
+                                linewidth=1.8 if strong else 1.1,
+                                edgecolor=C.INK if strong else C.AXIS,
+                                facecolor="#efefef" if strong else "white"))
+    ax.text(x + w / 2, y + h - 2.6, title, ha="center", va="center", fontsize=9.5,
+            fontweight="bold", color=C.INK)
+    ax.text(x + w / 2, y + (h - 3.6) / 2, sub, ha="center", va="center", fontsize=8,
+            color=C.INK_2, linespacing=1.35)
+
+
+def _arrow(ax, pts):
+    xs, ys = zip(*pts)
+    ax.plot(xs[:-1] + (xs[-1],), ys[:-1] + (ys[-1],), color=C.INK_2, lw=1.1,
+            solid_capstyle="round")
+    ax.annotate("", xy=pts[-1], xytext=pts[-2],
+                arrowprops=dict(arrowstyle="-|>", color=C.INK_2, lw=1.1,
+                                shrinkA=0, shrinkB=0, mutation_scale=10))
+
+
+def plot_pipeline(n_raw, n_raw_f, n_clean, n_clean_f, n_tr, n_tr_f, n_te, n_te_f):
+    fig, ax = plt.subplots(figsize=(11, 5.6))
+    ax.set_xlim(0, 108)
+    ax.set_ylim(0, 58)
+    ax.axis("off")
+    w, h = 19, 10
+    col = [1, 22.5, 44, 65.5, 87]
+    r1, r3 = 40, 2
+    # 1. satır
+    _box(ax, col[0], r1, w, h, "Ham veri", f"{tr_int(n_raw)} işlem\n{tr_int(n_raw_f)} sahtekarlık")
+    _box(ax, col[1], r1, w, h, "Tekrarlar silindi",
+         f"{tr_int(n_clean)} işlem\n{tr_int(n_clean_f)} sahtekarlık")
+    _box(ax, col[2], r1, w, h, "Stratified bölme", "%80 eğitim · %20 test\nrandom_state = 42")
+    _box(ax, col[3], r1, w, h, "Eğitim seti", f"{tr_int(n_tr)} işlem\n{tr_int(n_tr_f)} sahtekarlık")
+    _box(ax, col[4], r1, w, h, "Test seti (kilitli)",
+         f"{tr_int(n_te)} işlem\n{tr_int(n_te_f)} sahtekarlık")
+    for a, b in [(0, 1), (1, 2), (2, 3)]:
+        _arrow(ax, [(col[a] + w, r1 + h / 2), (col[b], r1 + h / 2)])
+    cx2, cx4 = col[2] + w / 2, col[4] + w / 2
+    _arrow(ax, [(cx2, r1 + h), (cx2, 54.5), (cx4, 54.5), (cx4, r1 + h)])
+
+    # 2. satır: CV kabı
+    from matplotlib.patches import FancyBboxPatch
+    ax.add_patch(FancyBboxPatch((0.2, 16.5), col[3] + w + 0.6, 19.5,
+                                boxstyle="round,pad=0,rounding_size=1.5", linewidth=1,
+                                edgecolor=C.AXIS, facecolor="#f9f9f9", linestyle=(0, (4, 3))))
+    ax.text(1.5, 33.6, "Eğitim setinde 5 katlı stratified çapraz doğrulama  ·  "
+            "örnekleme yalnızca eğitim katlarında", fontsize=8.5, color=C.INK_2, va="center")
+    r2 = 19
+    _box(ax, col[0], r2, w, h, "Ölçekleme", "RobustScaler\nTime, Amount")
+    _box(ax, col[1], r2, w, h, "Dengeleme", "yok · sınıf ağırlığı\nSMOTE · alt örnekleme")
+    _box(ax, col[2], r2, w, h, "Model", "Lojistik Regresyon\nRandom Forest · XGBoost")
+    _box(ax, col[3], r2, w, h, "Optuna", "hedef: PR-AUC\n+ eşik seçimi (F1)")
+    for a, b in [(0, 1), (1, 2), (2, 3)]:
+        _arrow(ax, [(col[a] + w, r2 + h / 2), (col[b], r2 + h / 2)])
+    cx3 = col[3] + w / 2
+    _arrow(ax, [(cx3, r1), (cx3, 36)])
+
+    # 3. satır
+    _box(ax, col[3], r3, w, h, "Final model", "tüm eğitim setinde\nyeniden eğitim")
+    _box(ax, col[4], r3, w, h, "Son değerlendirme", "PR-AUC · F1 · MCC\nbootstrap %95 GA",
+         strong=True)
+    _arrow(ax, [(cx3, r2), (cx3, r3 + h)])
+    _arrow(ax, [(col[3] + w, r3 + h / 2), (col[4], r3 + h / 2)])
+    _arrow(ax, [(cx4, r1), (cx4, r3 + h)])
+
+    ax.text(col[0], r3 + h / 2, "3 model × 4 dengeleme stratejisi = 12 yapılandırma\n"
+            "her biri 5 katlı CV ile karşılaştırılır", fontsize=9, color=C.INK_2,
+            va="center", linespacing=1.5)
+    ax.set_title("Test seti yalnızca en son, bir kez kullanılıyor", pad=18)
+    subtitle(ax, "Deney akışı: veri hazırlığı, çapraz doğrulama ile model seçimi, test değerlendirmesi")
+    return save(fig, "fig07_pipeline")
+
+
+# ======================================================= TABAN DENEYLER
+SEQ_CMAP = mpl.colors.LinearSegmentedColormap.from_list(
+    "seq_blue", ["#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"])
+
+
+def plot_strategy_heatmap(summary):
+    models = ["LR", "RF", "XGB"]
+    strats = C.STRATEGIES
+    fig, axes = plt.subplots(1, 2, figsize=(11, 3.9), gridspec_kw={"wspace": 0.08})
+    panels = [("pr_auc", "PR-AUC (eşikten bağımsız)"), ("f1", "F1 (varsayılan eşik 0,5)")]
+    for k, (ax, (metric, label)) in enumerate(zip(axes, panels)):
+        M = summary.pivot(index="model", columns="strategy", values=metric).loc[models, strats]
+        S = summary.pivot(index="model", columns="strategy",
+                          values=f"{metric}_std").loc[models, strats]
+        ax.imshow(M.values, cmap=SEQ_CMAP, vmin=0, vmax=1, aspect="auto")
+        for i in range(len(models)):
+            for j in range(len(strats)):
+                v = M.values[i, j]
+                ax.text(j, i, f"{tr_float(v, 3)}\n± {tr_float(S.values[i, j], 3)}",
+                        ha="center", va="center", fontsize=9.5, linespacing=1.3,
+                        color="white" if v > 0.55 else C.INK)
+        ax.set_xticks(range(len(strats)))
+        ax.set_xticklabels([C.STRATEGY_NAMES[s] for s in strats], fontsize=9)
+        ax.set_yticks(range(len(models)))
+        ax.set_yticklabels([C.MODEL_NAMES[m] for m in models] if k == 0 else [], fontsize=9.5)
+        ax.tick_params(length=0)
+        ax.grid(False)
+        for s in ax.spines.values():
+            s.set_visible(False)
+        ax.set_title(label, fontsize=10.5, pad=8)
+    best = summary.loc[summary["pr_auc"].idxmax()]
+    fig.suptitle(f"En yüksek PR-AUC {C.MODEL_NAMES[best['model']]} + "
+                 f"{C.STRATEGY_NAMES[best['strategy']].lower()} ile "
+                 f"({tr_float(best['pr_auc'], 3)}); dengeleme 0,5 eşiğinde F1'i düşürüyor",
+                 x=0.01, ha="left", fontsize=12, fontweight="bold", y=1.06)
+    fig.text(0.01, 0.97, "Eğitim setinde 5 katlı stratified CV, ortalama ± standart sapma; "
+             "varsayılan hiperparametreler", fontsize=9, color=C.INK_2)
+    return save(fig, "fig08_strategy_heatmap")
