@@ -368,13 +368,20 @@ def plot_strategy_heatmap(summary):
         M = summary.pivot(index="model", columns="strategy", values=metric).loc[models, strats]
         S = summary.pivot(index="model", columns="strategy",
                           values=f"{metric}_std").loc[models, strats]
-        ax.imshow(M.values, cmap=SEQ_CMAP, vmin=0, vmax=1, aspect="auto")
+        # Renk ölçeği panelin kendi aralığına göre: yakın değerlerin farkı görünür kalsın.
+        lo = np.floor(M.values.min() * 20) / 20
+        hi = np.ceil(M.values.max() * 20) / 20
+        ax.imshow(M.values, cmap=SEQ_CMAP, vmin=lo, vmax=hi, aspect="auto")
+        bi, bj = np.unravel_index(np.argmax(M.values), M.shape)
+        ax.add_patch(mpl.patches.Rectangle((bj - 0.5, bi - 0.5), 1, 1, fill=False,
+                                           edgecolor=C.INK, linewidth=2.2))
         for i in range(len(models)):
             for j in range(len(strats)):
                 v = M.values[i, j]
                 ax.text(j, i, f"{tr_float(v, 3)}\n± {tr_float(S.values[i, j], 3)}",
                         ha="center", va="center", fontsize=9.5, linespacing=1.3,
-                        color="white" if v > 0.55 else C.INK)
+                        fontweight="bold" if (i, j) == (bi, bj) else "normal",
+                        color="white" if (v - lo) / (hi - lo) > 0.5 else C.INK)
         ax.set_xticks(range(len(strats)))
         ax.set_xticklabels([C.STRATEGY_NAMES[s] for s in strats], fontsize=9)
         ax.set_yticks(range(len(models)))
@@ -385,10 +392,13 @@ def plot_strategy_heatmap(summary):
             s.set_visible(False)
         ax.set_title(label, fontsize=10.5, pad=8)
     best = summary.loc[summary["pr_auc"].idxmax()]
-    fig.suptitle(f"En yüksek PR-AUC {C.MODEL_NAMES[best['model']]} + "
-                 f"{C.STRATEGY_NAMES[best['strategy']].lower()} ile "
-                 f"({tr_float(best['pr_auc'], 3)}); dengeleme 0,5 eşiğinde F1'i düşürüyor",
-                 x=0.01, ha="left", fontsize=12, fontweight="bold", y=1.06)
+    pr = summary.pivot(index="model", columns="strategy", values="pr_auc")
+    title = (f"En yüksek PR-AUC {C.MODEL_NAMES[best['model']]} + "
+             f"{C.STRATEGY_NAMES[best['strategy']].lower()} ile ({tr_float(best['pr_auc'], 3)})")
+    if (pr["undersample"] < pr["none"]).all():
+        title += "; alt örnekleme her modelde PR-AUC'yi düşürüyor"
+    fig.suptitle(title, x=0.01, ha="left", fontsize=12, fontweight="bold", y=1.06)
     fig.text(0.01, 0.97, "Eğitim setinde 5 katlı stratified CV, ortalama ± standart sapma; "
-             "varsayılan hiperparametreler", fontsize=9, color=C.INK_2)
+             "varsayılan hiperparametreler. Renk ölçeği panel başına; çerçeve: panelin en iyisi",
+             fontsize=9, color=C.INK_2)
     return save(fig, "fig08_strategy_heatmap")
