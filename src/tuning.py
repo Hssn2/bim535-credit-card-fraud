@@ -45,8 +45,9 @@ from .models import make_pipeline, xgb_device
 N_TRIALS = {"LR": 100, "RF": 100, "XGB": 100}
 TUNE_STRATEGIES = ["none", "class_weight", "smote"]
 # RF v1 (scikit-learn, CPU) pratik değildi: tek deneme 30 dakikayı aşabiliyordu.
-# RF v3: XGBoost'un rastgele orman modu, GPU'da (bkz. models.make_classifier).
-STUDY_VERSION = {"LR": "v1", "XGB": "v1", "RF": "v3"}
+# RF v3: XGBoost'un rastgele orman modu, GPU'da; derin ağaçlarda GPU yavaş kaldı.
+# RF v4: aynı arama uzayı, CPU'da (bkz. models.make_classifier).
+STUDY_VERSION = {"LR": "v1", "XGB": "v1", "RF": "v4"}
 
 DB_PATH = C.ROOT / "outputs" / "optuna.db"
 BEST_JSON = C.TABLE_DIR / "tuning_best.json"
@@ -230,7 +231,7 @@ def finalize(name, study, X, y):
                                     if t.duration)),
         "cv_fit_seconds": cv_fit,
         "final_fit_seconds": final_fit,
-        "xgb_device": xgb_device() if name in ("XGB", "RF") else None,
+        "xgb_device": {"XGB": xgb_device(), "RF": "cpu"}.get(name),
     }
     log.info(f"{name}: en iyi #{best.number} {strategy} | CV PR-AUC "
              f"{info['cv_pr_auc']:.4f} ± {info['cv_pr_auc_std']:.4f} | eşik {thr:.4f} "

@@ -17,7 +17,7 @@ from .data import make_preprocessor
 
 
 class XGBRandomForest(XGBClassifier):
-    """XGBoost'un rastgele orman modu (GPU'da çalışır).
+    """XGBoost'un rastgele orman modu (histogram tabanlı, hızlı).
 
     Tek turda (n_estimators=1) num_parallel_tree ağaç büyütülür; satır ve düğüm
     başına sütun örneklemesi yapılır. base_score=0,5 ile her yaprağın değeri
@@ -76,7 +76,10 @@ def make_classifier(name, strategy, params=None, pos_weight=None):
         params.setdefault("reg_lambda", 1e-5)
         if strategy == "class_weight":
             params.setdefault("scale_pos_weight", pos_weight)
-        params.setdefault("device", xgb_device())
+        # Derin ağaçlarda (derinlik 16–24) GPU, çok çekirdekli CPU'dan yavaş
+        # kaldı (RTX 3080'de kat başına ~90 sn, 2 çekirdekli CPU'da ~32 sn);
+        # bu yüzden RF varsayılan olarak CPU'da eğitilir. Süre karşılaştırması: fig18.
+        params.setdefault("device", "cpu")
         params.setdefault("n_jobs", -1)
         return XGBRandomForest(n_estimators=1, learning_rate=1.0, base_score=0.5,
                                tree_method="hist", eval_metric="aucpr",

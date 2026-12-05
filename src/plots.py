@@ -557,8 +557,12 @@ def plot_train_time(tt):
     if "XGB (CUDA)" in g.index and "RF (CUDA)" in g.index:
         kx = g.loc["XGB (CPU)", "median"] / g.loc["XGB (CUDA)", "median"]
         kr = g.loc["RF (CPU)", "median"] / g.loc["RF (CUDA)", "median"]
-        title = (f"GPU eğitimi XGBoost'ta {tr_float(kx, 1)}, Random Forest'ta "
-                 f"{tr_float(kr, 1)} kat hızlandırıyor")
+        if kr >= 1:
+            title = (f"GPU eğitimi XGBoost'ta {tr_float(kx, 1)}, Random Forest'ta "
+                     f"{tr_float(kr, 1)} kat hızlandırıyor")
+        else:
+            title = (f"GPU, XGBoost'u {tr_float(kx, 1)} kat hızlandırıyor; derin ağaçlı "
+                     f"Random Forest'ta CPU {tr_float(1 / kr, 1)} kat daha hızlı")
     elif "XGB (CUDA)" in g.index:
         k = g.loc["XGB (CPU)", "median"] / g.loc["XGB (CUDA)", "median"]
         title = f"GPU, XGBoost eğitimini CPU'ya göre {tr_float(k, 1)} kat hızlandırıyor"
