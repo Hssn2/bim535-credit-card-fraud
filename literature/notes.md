@@ -60,14 +60,17 @@ Numaralar `references.md` ve `literature.csv` ile aynı (L1–L7). Hepsi SCIE de
   RF(d4) 0,3299 / 0,7547 / 0,8550 / 0,7997 (0,5: 0,7832)
   XGBoost(d1) 0,4605 / 0,7739 / 0,8961 / 0,8286 (0,5: 0,8238)
   CatBoost(d5) 0,3541 / 0,8053 / 0,9449 / 0,8687 (0,5: 0,8665)
+- Ağaç derinlikleri (Tablo 1) aşırı öğrenmeyi önlemek için ön deneylerle seçilmiş; LR hiperparametreleri değiştirilmemiş.
+- MCC (F-meas NC): LR 0,7778; RF 0,8019; XGB 0,8315; CatBoost 0,8717 (PDF'ten doğrulandı).
 - Bulgu: RUS AUPRC'yi düşürüyor; en iyi sonuç RUS olmadan + eşik ayarıyla. Bizim LR CV PR-AUC 0,7577 ≈ onların 0,7586.
 
 ## L7 Fanai & Abbasimehr 2023 — Expert Systems with Applications 217:119562, DOI 10.1016/j.eswa.2023.119562 (SCIE Q1, Elsevier; erişim kullanıcı hesabıyla)
 - Veri: Kaggle ULB (Dal Pozzolo vd. 2014'e atıf). Zaman sıralı holdout: ilk 2/3 eğitim (189.871; 370 sahte), son 1/3 test (94.936; 122 sahte).
 - Derin otokodlayıcı (29→22 boyut) + DNN/RNN/CNN-RNN/SVM; hiperparametreler Bayes optimizasyonuyla.
-- Tablo 9 (orijinal 29 boyut) Recall / Precision / F1 / AUC-ROC: DNN 0,7131 / 0,9456 / 0,8131 / 0,8810; RNN 0,6803 / 0,9764 / 0,8019 / 0,8686;
-  CNN_RNN 0,7213 / 0,9361 / 0,8148 / 0,9095; SVM 0,7103 / 0,8650 / 0,7800 / 0,8428
-- Otokodlayıcılı: AE-DNN F1 0,8263; AE-RNN 0,8302; AE-CNN_RNN 0,7377 / 0,9677 / 0,8372 / 0,9217; AE-SVM 0,8357.
+- Tablo 9 (orijinal 29 boyut) Recall / Precision / F1 / AUC-ROC / AUC-PR: DNN 0,7131 / 0,9456 / 0,8131 / 0,8810 / 0,7254;
+  RNN 0,6803 / 0,9764 / 0,8019 / 0,8686 / 0,7202; CNN_RNN 0,7213 / 0,9361 / 0,8148 / 0,9095 / 0,7355; SVM 0,7103 / 0,8650 / 0,7800 / 0,8428 / 0,6333
+- Otokodlayıcılı: AE-DNN F1 0,8263 (AUC-PR 0,7746); AE-RNN 0,8302; AE-CNN_RNN 0,7377 / 0,9677 / 0,8372 / 0,9217 / 0,7511; AE-SVM 0,8357.
+  (Değerler PDF metninden doğrulandı.)
 - LR/RF/XGBoost yok; derin öğrenme karşılaştırması için kullanılacak.
 
 

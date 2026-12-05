@@ -23,4 +23,4 @@ Veri setinin kaynağı (atıf için):
 - L3: tüm özelliklerle RF için accuracy %87,95 ve precision %92,63 birlikte raporlanmış; %0,17 pozitif oranında bu mümkün değil. Bölme protokolü belirsiz.
 - L4: precision/recall formülleri dizgi hatalı yazılmış; tablo değerleri tutarlı. Yalnızca bilgi kazancıyla seçilen 6 özellik kullanılmış.
 - L2: veri tarihi "2018" diye yanlış yazılmış (veri 2013); bölme oranı belirtilmemiş.
-- L7: zaman sıralı holdout (ilk 2/3 eğitim, son 1/3 test); LR/RF/XGBoost yok, derin öğrenme modelleri var.
+- L7: zaman sıralı holdout (ilk 2/3 eğitim, son 1/3 test); LR/RF/XGBoost yok, derin öğrenme modelleri var; AUC-PR raporlanıyor (önerilen model 0,751).

@@ -3,8 +3,10 @@ Hashemi vd. 2023,Derin öğrenme (en iyi),5-katlı CV,0.7922
 Hashemi vd. 2023,Lojistik Regresyon,5-katlı CV,0.7361
 Leevy vd. 2023,CatBoost,5-katlı CV ×10 (eğitim),0.8592
 Leevy vd. 2023,XGBoost,5-katlı CV ×10 (eğitim),0.8261
-Leevy vd. 2023,Random Forest (XGB-RF),5-katlı CV ×10 (eğitim),0.8067
+Leevy vd. 2023,Random Forest,5-katlı CV ×10 (eğitim),0.8067
 Leevy vd. 2023,Lojistik Regresyon,5-katlı CV ×10 (eğitim),0.7586
+Fanai ve Abbasimehr 2023,Otokodlayıcı + CNN-RNN,zaman sıralı test,0.7511
+Fanai ve Abbasimehr 2023,CNN-RNN,zaman sıralı test,0.7355
 Bu çalışma,Random Forest (XGB-RF),5-katlı CV (eğitim),0.8589389625030891
 Bu çalışma,Random Forest (XGB-RF),test seti,0.8247557530154259
 Bu çalışma,XGBoost,5-katlı CV (eğitim),0.857445548173243
