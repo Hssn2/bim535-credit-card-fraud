@@ -18,7 +18,7 @@ from . import config as C
 OUT = C.FIG_DIR / "paper"
 COL_W = 3.38  # inç; UBMK şablonunda sütun genişliği
 MODELS = ["LR", "RF", "XGB"]
-NAMES = {"LR": "Lojistik Regresyon", "RF": "Random Forest", "XGB": "XGBoost"}
+NAMES = {"LR": "Lojistik regresyon", "RF": "Rastgele orman", "XGB": "XGBoost"}
 
 
 def tr(x, d=3):
@@ -64,9 +64,9 @@ def _box(ax, x, y, w, h, title, sub=None, strong=False, fill="white"):
     ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=1.0",
                                 lw=1.1 if strong else 0.7, edgecolor=C.INK if strong else C.AXIS,
                                 facecolor="#ececec" if strong else fill))
-    ax.text(x + w / 2, y + h - 3.3, title, ha="center", va="center", fontsize=6.6, fontweight="bold")
+    ax.text(x + w / 2, y + h - 3.3, title, ha="center", va="center", fontsize=6.8, fontweight="bold")
     if sub:
-        ax.text(x + w / 2, y + (h - 5.2) / 2, sub, ha="center", va="center", fontsize=5.8,
+        ax.text(x + w / 2, y + (h - 5.2) / 2, sub, ha="center", va="center", fontsize=6.1,
                 color=C.INK_2, linespacing=1.15)
 
 
@@ -86,31 +86,31 @@ def pipeline():
     ax.axis("off")
     w, h = 30, 13
     _box(ax, 1, 77, w, h, "Ham veri", "284.807 işlem\n492 sahte")
-    _box(ax, 35, 77, w, h, "Tekrar silme", "283.726 işlem\n473 sahte")
-    _box(ax, 69, 77, w, h, "Bölme", "stratified %80 / %20\nseed = 42")
+    _box(ax, 35, 77, w, h, "Temizleme", "283.726 işlem\n473 sahte")
+    _box(ax, 69, 77, w, h, "Bölme", "tabakalı 80/20\ntohum 42")
     _arrow(ax, (31, 83.5), (35, 83.5))
     _arrow(ax, (65, 83.5), (69, 83.5))
     _box(ax, 1, 58, w, h, "Eğitim seti", "226.980 işlem\n378 sahte")
-    _box(ax, 69, 58, w, h, "Test seti", "56.746 işlem\n95 sahte (kilitli)")
+    _box(ax, 69, 58, w, h, "Test seti", "56.746 işlem\n95 sahte (ayrı)")
     _arrow(ax, (84, 77), (84, 71))
     _line(ax, [84, 16], [74, 74])
     _arrow(ax, (16, 74), (16, 71))
     ax.add_patch(FancyBboxPatch((1, 17), 64, 37, boxstyle="round,pad=0,rounding_size=1.2", lw=0.7,
                                 edgecolor=C.AXIS, facecolor="#f6f6f6", ls=(0, (3, 2))))
-    ax.text(33, 50.5, "5 katlı stratified CV (yalnızca eğitim seti)", fontsize=5.8, color=C.INK_2,
+    ax.text(33, 50.5, "Tabakalı 5 katlı çapraz doğrulama", fontsize=6.3, color=C.INK_2,
             ha="center", va="center")
     bw, bh = 29, 13
-    _box(ax, 3, 34, bw, bh, "Ölçekleme", "RobustScaler\n(Time, Amount)")
-    _box(ax, 34, 34, bw, bh, "Dengeleme", "yok / sınıf ağırlığı\nSMOTE / RUS")
+    _box(ax, 3, 34, bw, bh, "Ölçekleme", "gürbüz ölçek\nTime, Amount")
+    _box(ax, 34, 34, bw, bh, "Dengeleme", "dört seçenek\n(Şekil 2)")
     _box(ax, 3, 19, bw, bh, "Model", "LR / RF\nXGBoost")
-    _box(ax, 34, 19, bw, bh, "Optuna (TPE)", "hedef: PR-AUC\nmodel başına 100")
+    _box(ax, 34, 19, bw, bh, "Optuna (TPE)", "hedef: PR-AUC\n100 deneme")
     _arrow(ax, (32, 40.5), (34, 40.5))
     _line(ax, [48.5, 48.5, 17.5], [34, 33, 33])
     _arrow(ax, (17.5, 33), (17.5, 32))
     _arrow(ax, (32, 25.5), (34, 25.5))
     _arrow(ax, (16, 58), (16, 54))
-    _box(ax, 35, 1, 30, h, "Final model", "tüm eğitim seti\n+ OOF F1 eşiği")
-    _box(ax, 69, 1, 30, h, "Test sonuçları", "PR-AUC, F1, MCC\nbootstrap %95 GA", strong=True)
+    _box(ax, 35, 1, 30, h, "Son model", "tüm eğitim seti\n+ kat dışı eşik")
+    _box(ax, 69, 1, 30, h, "Test sonuçları", "PR-AUC, F1, MCC\n%95 GA", strong=True)
     _arrow(ax, (50, 17), (50, 14))
     _arrow(ax, (65, 7.5), (69, 7.5))
     _arrow(ax, (84, 58), (84, 14))
@@ -121,8 +121,8 @@ def pipeline():
 def strategy_heatmap():
     s = pd.read_csv(C.TABLE_DIR / "baseline_summary.csv")
     strat = ["none", "class_weight", "smote", "undersample"]
-    cols = ["Yok", "Sınıf ağırlığı", "SMOTE", "RUS"]
-    fig, axes = plt.subplots(2, 1, figsize=(COL_W, 2.75), gridspec_kw={"hspace": 0.45})
+    cols = ["Dengeleme\nyok", "Sınıf\nağırlığı", "SMOTE", "Alt\nörnekleme"]
+    fig, axes = plt.subplots(2, 1, figsize=(COL_W, 2.75), gridspec_kw={"hspace": 0.5})
     for ax, (metric, label) in zip(axes, [("pr_auc", "PR-AUC (eşikten bağımsız)"),
                                           ("f1", "F1 (varsayılan eşik 0,5)")]):
         M = np.array([[s[(s.model == m) & (s.strategy == st)][metric].iloc[0] for st in strat] for m in MODELS])
@@ -133,9 +133,9 @@ def strategy_heatmap():
             for j in range(4):
                 v = M[i, j]
                 c = "white" if v > 0.6 else C.INK
-                ax.text(j, i - 0.13, tr(v), ha="center", va="center", fontsize=6.6, color=c,
+                ax.text(j, i - 0.14, tr(v), ha="center", va="center", fontsize=7.0, color=c,
                         fontweight="bold" if v == M.max() else "normal")
-                ax.text(j, i + 0.22, f"± {tr(SD[i, j])}", ha="center", va="center", fontsize=5.4, color=c)
+                ax.text(j, i + 0.24, f"± {tr(SD[i, j])}", ha="center", va="center", fontsize=6.0, color=c)
         bi, bj = np.unravel_index(M.argmax(), M.shape)
         ax.add_patch(plt.Rectangle((bj - 0.5, bi - 0.5), 1, 1, fill=False, lw=1.3, ec=C.INK))
         ax.set_xticks(range(4), cols)
@@ -152,7 +152,7 @@ def strategy_heatmap():
 def pr_curves():
     pred = pd.read_csv(C.TABLE_DIR / "test_predictions.csv")
     best = json.load(open(C.TABLE_DIR / "tuning_best.json"))
-    fig, ax = plt.subplots(figsize=(COL_W, 2.35))
+    fig, ax = plt.subplots(figsize=(COL_W, 2.15))
     widths = {"LR": 1.1, "RF": 2.2, "XGB": 1.0}
     for m in MODELS:
         p, r, t = precision_recall_curve(pred["y"], pred[m])
@@ -163,11 +163,11 @@ def pr_curves():
         ax.plot(r[i], p[i], "o", ms=4.5, color=C.MODEL_COLORS[m], mec="white", mew=0.8, zorder=5)
     prev = pred["y"].mean()
     ax.axhline(prev, color=C.AXIS, lw=0.7, ls="--")
-    ax.text(0.01, prev + 0.025, f"rastgele sınıflandırıcı (%{tr(100 * prev, 2)})", fontsize=5.8, color=C.INK_2)
+    ax.text(0.01, prev + 0.025, f"rastgele sınıflandırıcı (%{tr(100 * prev, 2)})", fontsize=6.3, color=C.INK_2)
     ax.set_xlim(0, 1.01)
     ax.set_ylim(0, 1.03)
-    ax.set_xlabel("Recall")
-    ax.set_ylabel("Precision")
+    ax.set_xlabel("Duyarlılık")
+    ax.set_ylabel("Kesinlik")
     comma_axis(ax)
     h, _ = ax.get_legend_handles_labels()
     h.append(mpl.lines.Line2D([], [], marker="o", ls="", color=C.INK_2, ms=4, label="seçilen eşik"))
@@ -180,7 +180,7 @@ def threshold_curves():
     from .data import load_split
     _, _, y_tr, _ = load_split()
     best = json.load(open(C.TABLE_DIR / "tuning_best.json"))
-    fig, ax = plt.subplots(figsize=(COL_W, 2.0))
+    fig, ax = plt.subplots(figsize=(COL_W, 1.85))
     for m in MODELS:
         oof = np.load(C.MODEL_DIR / f"{m}_oof.npy")
         p, r, t = precision_recall_curve(y_tr.values, oof)
@@ -195,7 +195,7 @@ def threshold_curves():
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.set_xlabel("Karar eşiği")
-    ax.set_ylabel("F1 (eğitim, kat dışı tahmin)")
+    ax.set_ylabel("F1 (eğitimde kat dışı tahmin)")
     comma_axis(ax)
     h, _ = ax.get_legend_handles_labels()
     h += [mpl.lines.Line2D([], [], marker="o", ls="", color=C.INK_2, ms=4, label="seçilen eşik"),
@@ -212,9 +212,9 @@ def shap_bar(top=10):
     fig, ax = plt.subplots(figsize=(COL_W, 1.9))
     ax.barh(range(len(s)), s.values, color=C.MODEL_COLORS["XGB"], height=0.62)
     for i, v in enumerate(s.values):
-        ax.text(v + s.max() * 0.015, i, tr(v, 2), va="center", fontsize=6, color=C.INK)
+        ax.text(v + s.max() * 0.015, i, tr(v, 2), va="center", fontsize=6.3, color=C.INK)
     ax.set_yticks(range(len(s)), s.index)
-    ax.set_xlabel("Ortalama |SHAP| (log-odds)")
+    ax.set_xlabel("Ortalama |SHAP| (logit ölçeği)")
     ax.set_xlim(0, s.max() * 1.15)
     ax.grid(axis="y", visible=False)
     ax.tick_params(axis="y", length=0)

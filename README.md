@@ -93,6 +93,10 @@ outputs/
   tables/       sonuç tabloları (csv)
 ```
 
+## Kontrol deneyleri
+
+`python -m src.extra_experiments` hakem eleştirilerine yanıt olarak eklenen üç deneyi çalıştırır: SMOTE'un bölmeden önce uygulandığı sızıntılı düzen, Leevy vd. (2023) sığ ağaç ayarları ve beş tohumla yeniden eğitim. Sonuçlar `outputs/tables/extra_*.csv` ve `extra_analysis.json` dosyalarına yazılır.
+
 ## Yapay zeka kullanımı
 
-Kodun ve grafiklerin hazırlanmasında Claude (Anthropic) yapay zeka asistanından yararlanılmıştır. Deney tasarımı, sonuçların yorumu ve rapor yazarın sorumluluğundadır.
+Çalışmanın hazırlanmasında Anthropic'in Claude yapay zekâ asistanından (Kasım–Aralık 2026) yararlanılmıştır. Asistan; deney, analiz ve şekil kodlarının yazılmasında, makalelerin taranması ve ilgili sonuçların özetlenmesinde, bildiri metninin taslağının hazırlanmasında ve dil yönünden düzenlenmesinde kullanılmıştır. Konu, karşılaştırılan yöntemler ve dengeleme seçenekleri yazar tarafından belirlenmiştir. Hiperparametre araması ve son modellerin eğitimi yazarın bilgisayarında yapılmıştır. İçerikten yazar sorumludur.

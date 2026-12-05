@@ -1,0 +1,29 @@
+{
+ "mcnemar_rf_correct_xgb_wrong": 0,
+ "mcnemar_xgb_correct_rf_wrong": 4,
+ "mcnemar_exact_p": 0.125,
+ "xgb_plateau_thr_min": 0.8009245991706848,
+ "xgb_plateau_thr_max": 0.95133376121521,
+ "xgb_plateau_test_fp_range": [
+  1,
+  5
+ ],
+ "xgb_plateau_test_tp_range": [
+  70,
+  74
+ ],
+ "test_fraud_with_train_fraud_within_60s": 39,
+ "test_fraud_n": 95,
+ "test_normal_share_within_60s": 0.2,
+ "missed_all_n": 20,
+ "caught_all_n": 70,
+ "missed_amount_median": 4.895,
+ "missed_v14_median": -0.6816521393582295,
+ "missed_xgb_prob_median": 0.00026355111499999997,
+ "caught_amount_median": 31.990000000000002,
+ "caught_v14_median": -7.295724518373195,
+ "caught_xgb_prob_median": 0.9999852300000001,
+ "normal_v14_median": 0.0571991753043449,
+ "missed_xgb_prob_max": 0.5157052,
+ "missed_xgb_prob_below_0_1": 16
+}
