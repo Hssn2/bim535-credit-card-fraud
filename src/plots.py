@@ -789,7 +789,8 @@ def plot_calibration(pred, min_n=20):
     logaritmik aralıklı; en az min_n işlem içeren kutular çizilir."""
     from sklearn.metrics import brier_score_loss
     edges = np.array([0, 1e-3, 3e-3, 1e-2, 3e-2, 0.1, 0.3, 0.6, 0.9, 1.0 + 1e-9])
-    floor = 1e-4
+    # Testte sıfır olmayan en küçük oran 1/56.746 ≈ 1,8e-5; alt sınır bunun altında.
+    floor = 1e-5
     fig, ax = plt.subplots(figsize=(6.6, 5.2))
     ax.plot([floor, 1], [floor, 1], color=C.AXIS, lw=1, ls="--")
     briers = {}
@@ -816,7 +817,8 @@ def plot_calibration(pred, min_n=20):
     ax.set_yscale("log")
     ax.set_xlim(floor, 1.05)
     ax.set_ylim(floor, 1.05)
-    fmt = mpl.ticker.FuncFormatter(lambda v, _: tr_pct(100 * v, 2 if v < 0.01 else 0))
+    fmt = mpl.ticker.FuncFormatter(
+        lambda v, _: tr_pct(100 * v, 3 if v < 1e-4 else 2 if v < 0.01 else 0))
     ax.xaxis.set_major_formatter(fmt)
     ax.yaxis.set_major_formatter(fmt)
     ax.set_xlabel("Ortalama tahmin olasılığı (log ölçek)")

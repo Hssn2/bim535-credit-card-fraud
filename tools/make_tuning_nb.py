@@ -7,9 +7,11 @@ nb.cells = [
 md("# 03 · Optuna ile Hiperparametre Ayarı\n\n"
    "Her modelde dengesizlik stratejisi (yok, sınıf ağırlığı, SMOTE) ve model hiperparametreleri birlikte aranır "
    "(TPE örnekleyici, MedianPruner). Amaç eğitim setinde 5 katlı CV ortalama PR-AUC. "
-   "Deneme sayıları: Lojistik Regresyon 100, XGBoost 100, Random Forest 50.\n\n"
-   "Hesaplama `python -m src.tuning` ve `python -m src.benchmark` ile yapıldı (RTX 3080'li bilgisayarda); "
-   "bu notebook kaydedilen sonuçları okur."),
+   "Her model için 100 deneme.\n\n"
+   "Hesaplama `python -m src.tuning` ve `python -m src.benchmark` ile RTX 3080'li bilgisayarda yapıldı: "
+   "XGBoost GPU'da, Lojistik Regresyon ve Random Forest CPU'da. Random Forest, XGBoost'un rastgele orman modu ile "
+   "eğitildi (`src/models.py` → `XGBRandomForest`); derin ağaçlarda GPU CPU'dan yavaş kaldığı için CPU'da çalıştı. "
+   "Bu notebook kaydedilen sonuçları okur."),
 code("import json, sys\nfrom pathlib import Path\nsys.path.insert(0, str(Path.cwd().parent))\n\n"
      "import pandas as pd\nfrom IPython.display import Image, display\n\n"
      "from src import config as C\nfrom src import plots as P\n\n"
