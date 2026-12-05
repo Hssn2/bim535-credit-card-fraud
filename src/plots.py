@@ -402,3 +402,140 @@ def plot_strategy_heatmap(summary):
              "varsayılan hiperparametreler. Renk ölçeği panel başına; çerçeve: panelin en iyisi",
              fontsize=9, color=C.INK_2)
     return save(fig, "fig08_strategy_heatmap")
+
+
+# ================================================================ OPTUNA
+STRAT_COLORS = {"none": "#8a8a8a", "class_weight": "#257de0", "smote": "#f47230"}
+
+PARAM_NAMES = {
+    "strategy": "Dengeleme stratejisi", "C": "C (düzenlileştirme)", "penalty": "Ceza (L1/L2)",
+    "n_estimators": "Ağaç sayısı", "max_depth": "En büyük derinlik",
+    "min_samples_leaf": "Yaprakta en az örnek", "max_features": "Özellik oranı",
+    "rf_class_weight": "Sınıf ağırlığı türü", "learning_rate": "Öğrenme oranı",
+    "subsample": "Satır örnekleme", "colsample_bytree": "Sütun örnekleme",
+    "min_child_weight": "En küçük çocuk ağırlığı", "scale_pos_weight": "scale_pos_weight",
+    "smote_k": "SMOTE k", "smote_ratio": "SMOTE oranı",
+}
+
+
+def _baseline_best(baseline, model):
+    sub = baseline[(baseline["model"] == model) & (baseline["strategy"] != "undersample")]
+    return float(sub["pr_auc"].max())
+
+
+def plot_optuna_history(trials, baseline, models=("LR", "RF", "XGB")):
+    """trials: {model: tuning_<model>_trials.csv DataFrame}"""
+    fig, axes = plt.subplots(1, len(models), figsize=(11, 3.9), sharey=False,
+                             gridspec_kw={"wspace": 0.22})
+    gains = {}
+    for ax, m in zip(axes, models):
+        df = trials[m]
+        done = df[df["state"] == "COMPLETE"].sort_values("number")
+        n_pruned = int((df["state"] == "PRUNED").sum())
+        for s, color in STRAT_COLORS.items():
+            d = done[done["params_strategy"] == s]
+            ax.scatter(d["number"], d["value"], s=16, color=color, alpha=0.75,
+                       linewidths=0, label=C.STRATEGY_NAMES[s], zorder=2)
+        best = done.set_index("number")["value"].cummax()
+        ax.step(best.index, best.values, where="post", color=C.MODEL_COLORS[m], lw=2,
+                zorder=3)
+        base = _baseline_best(baseline, m)
+        ax.axhline(base, color=C.INK_2, lw=1, ls="--", zorder=1)
+        ax.text(0.99, base, "taban", transform=ax.get_yaxis_transform(), ha="right",
+                va="bottom", fontsize=8, color=C.INK_2)
+        top = float(best.iloc[-1])
+        gains[m] = (base, top)
+        vals = done["value"]
+        lo = min(base, vals.quantile(0.15)) - 0.02
+        ax.set_ylim(lo, max(top, base) + 0.015)
+        ax.set_title(f"{C.MODEL_NAMES[m]}", fontsize=10.5, loc="left", pad=20)
+        ax.text(0, 1.02, f"en iyi {tr_float(top, 3)} · {len(done)} tamamlandı, "
+                f"{n_pruned} budandı", transform=ax.transAxes, fontsize=8.5, color=C.INK_2,
+                va="bottom")
+        ax.set_xlabel("Deneme no")
+        ax.xaxis.set_major_locator(mpl.ticker.MaxNLocator(integer=True))
+        ax.yaxis.set_major_formatter(mpl.ticker.FuncFormatter(lambda v, _: tr_float(v, 2)))
+    axes[0].set_ylabel("CV PR-AUC")
+    handles = [mpl.lines.Line2D([], [], marker="o", ls="", color=c, label=C.STRATEGY_NAMES[s])
+               for s, c in STRAT_COLORS.items()]
+    handles.append(mpl.lines.Line2D([], [], color=C.INK, lw=2, label="o ana kadar en iyi"))
+    fig.legend(handles=handles, loc="upper center", ncol=4, bbox_to_anchor=(0.5, -0.02),
+               fontsize=9)
+    best_m = max(gains, key=lambda k: gains[k][1])
+    b, t = gains[best_m]
+    if t > b:
+        title = (f"En yüksek PR-AUC {C.MODEL_NAMES[best_m]}'te: Optuna "
+                 f"{tr_float(b, 3)} → {tr_float(t, 3)}")
+    else:
+        title = (f"Optuna taban sonucu geçemedi: en iyi {C.MODEL_NAMES[best_m]} "
+                 f"{tr_float(t, 3)} (taban {tr_float(b, 3)})")
+    fig.suptitle(title, x=0.01, ha="left", fontsize=12, fontweight="bold", y=1.12)
+    fig.text(0.01, 1.03, "Eğitim setinde 5 katlı CV; kesikli çizgi aynı modelin taban "
+             "deneylerdeki en iyisi (alt örnekleme hariç); budanan denemeler gösterilmedi",
+             fontsize=9, color=C.INK_2)
+    return save(fig, "fig09_optuna_history")
+
+
+def plot_param_importance(importances, models=("LR", "RF", "XGB"), top=8):
+    """importances: {model: Series(param -> önem)}"""
+    fig, axes = plt.subplots(1, len(models), figsize=(11, 3.6),
+                             gridspec_kw={"wspace": 0.75})
+    for ax, m in zip(axes, models):
+        s = importances[m]
+        s = s[s >= 0.005].sort_values(ascending=True).tail(top)
+        labels = [PARAM_NAMES.get(p, p) for p in s.index]
+        ax.barh(labels, s.values, color=C.MODEL_COLORS[m], height=0.62)
+        for y, v in enumerate(s.values):
+            ax.text(v + 0.01, y, tr_pct(100 * v, 0), va="center", fontsize=8.5,
+                    color=C.INK)
+        ax.set_xlim(0, max(0.35, s.max() * 1.3))
+        ax.set_xticks([])
+        ax.spines["bottom"].set_visible(False)
+        ax.grid(False)
+        ax.tick_params(axis="y", length=0, labelsize=9, labelcolor=C.INK)
+        ax.set_title(C.MODEL_NAMES[m], fontsize=10.5, loc="left")
+    fig.suptitle("PR-AUC'yi en çok etkileyen hiperparametreler", x=0.01, ha="left",
+                 fontsize=12, fontweight="bold", y=1.08)
+    fig.text(0.01, 0.98, "Optuna fANOVA önem skoru (model başına toplam %100); "
+             "yalnızca tamamlanan denemeler, %0,5'in altındakiler gösterilmedi",
+             fontsize=9, color=C.INK_2)
+    return save(fig, "fig10_param_importance")
+
+
+def plot_train_time(tt):
+    """tt: outputs/tables/train_time.csv"""
+    order = ["LR (CPU)", "RF (CPU)", "XGB (CPU)", "XGB (CUDA)"]
+    g = tt.groupby("label")["seconds"].agg(["median", "min", "max"])
+    g = g.reindex([o for o in order if o in g.index])
+    names = {"LR (CPU)": "Lojistik Regresyon · CPU", "RF (CPU)": "Random Forest · CPU",
+             "XGB (CPU)": "XGBoost · CPU", "XGB (CUDA)": "XGBoost · GPU"}
+    fig, ax = plt.subplots(figsize=(7.2, 3.0))
+    ys = np.arange(len(g))[::-1]
+    for y, (lab, row) in zip(ys, g.iterrows()):
+        model = lab.split(" ")[0]
+        gpu = "CUDA" in lab
+        ax.barh(y, row["median"], height=0.58, color=C.MODEL_COLORS[model],
+                alpha=1 if gpu or model != "XGB" else 0.45)
+        ax.plot([row["min"], row["max"]], [y, y], color=C.INK, lw=1)
+        ax.text(row["max"] * 1.12, y, f"{tr_float(row['median'], 1)} sn", va="center",
+                fontsize=9.5, color=C.INK)
+    ax.set_yticks(ys)
+    ax.set_yticklabels([names[l] for l in g.index], fontsize=9.5, color=C.INK)
+    ax.set_xscale("log")
+    ax.set_xlim(g["min"].min() / 2, g["max"].max() * 6)
+    ax.xaxis.set_major_formatter(mpl.ticker.FuncFormatter(
+        lambda v, _: tr_float(v, 1) if v < 1 else tr_int(v)))
+    ax.set_xlabel("Tüm eğitim setinde eğitim süresi (sn, log ölçek)")
+    ax.tick_params(axis="y", length=0)
+    ax.grid(axis="y", visible=False)
+    cpu = str(tt["cpu"].iloc[0])
+    gpu_name = tt["gpu"].dropna().iloc[0] if tt["gpu"].notna().any() else "yok"
+    if "XGB (CUDA)" in g.index:
+        k = g.loc["XGB (CPU)", "median"] / g.loc["XGB (CUDA)", "median"]
+        title = f"GPU, XGBoost eğitimini CPU'ya göre {tr_float(k, 1)} kat hızlandırıyor"
+    else:
+        title = "En iyi ayarlarla eğitim süreleri"
+    ax.set_title(title, pad=34)
+    subtitle(ax, f"En iyi Optuna ayarları, 3 tekrarın medyanı (çizgi: en az–en çok)\n"
+                 f"CPU: {cpu} · GPU: {gpu_name}")
+    return save(fig, "fig18_train_time")
