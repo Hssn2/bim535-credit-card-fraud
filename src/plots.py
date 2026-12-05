@@ -44,8 +44,23 @@ def set_style():
     })
 
 
+def _tr_tick(v, _pos=None):
+    if abs(v) >= 1000:
+        return tr_int(round(v))
+    return f"{v:.10g}".replace(".", ",")
+
+
+def turkish_ticks(fig):
+    """Varsayılan (ScalarFormatter) eksen etiketlerinde ondalık ayırıcıyı virgül yapar."""
+    for ax in fig.axes:
+        for axis in (ax.xaxis, ax.yaxis):
+            if type(axis.get_major_formatter()) is mpl.ticker.ScalarFormatter:
+                axis.set_major_formatter(mpl.ticker.FuncFormatter(_tr_tick))
+
+
 def save(fig, name):
     """PNG + PDF kaydeder, PNG yolunu döndürür."""
+    turkish_ticks(fig)
     for ext in ("png", "pdf"):
         fig.savefig(C.FIG_DIR / f"{name}.{ext}", bbox_inches="tight", facecolor="white")
     return C.FIG_DIR / f"{name}.png"
@@ -66,6 +81,13 @@ def tr_float(x, d=2):
 
 def tr_pct(x, d=2):
     return "%" + tr_float(x, d)
+
+
+def tr_thr(t):
+    """Eşik: 0,995 üstünde daha fazla basamak (1'e yuvarlanmasın)."""
+    if t >= 0.995:
+        return tr_float(min(t, 0.999999), 6).rstrip("0")
+    return tr_float(t, 3)
 
 
 # ------------------------------------------------------------- fig01
@@ -539,3 +561,258 @@ def plot_train_time(tt):
     subtitle(ax, f"En iyi Optuna ayarları, 3 tekrarın medyanı (çizgi: en az–en çok)\n"
                  f"CPU: {cpu} · GPU: {gpu_name}")
     return save(fig, "fig18_train_time")
+
+
+# ======================================================= TEST DEĞERLENDİRMESİ
+EVAL_MODELS = ["LR", "RF", "XGB"]
+
+
+def _legend_models(ax, extra=None, loc="lower left"):
+    h = [mpl.lines.Line2D([], [], color=C.MODEL_COLORS[m], lw=2, label=C.MODEL_NAMES[m])
+         for m in EVAL_MODELS]
+    ax.legend(handles=h + (extra or []), loc=loc, fontsize=9)
+
+
+def plot_roc(pred):
+    from sklearn.metrics import roc_auc_score, roc_curve
+    fig, (ax, axz) = plt.subplots(1, 2, figsize=(11, 4.2), gridspec_kw={"wspace": 0.25})
+    aucs = {}
+    for m in EVAL_MODELS:
+        fpr, tpr, _ = roc_curve(pred["y"], pred[m])
+        aucs[m] = roc_auc_score(pred["y"], pred[m])
+        for a in (ax, axz):
+            a.plot(fpr, tpr, color=C.MODEL_COLORS[m], lw=2)
+    ax.plot([0, 1], [0, 1], color=C.AXIS, lw=1, ls="--")
+    ax.set_xlabel("Yanlış pozitif oranı")
+    ax.set_ylabel("Doğru pozitif oranı (recall)")
+    ax.set_title("Tüm eğri", fontsize=10.5)
+    axz.set_xlim(0, 0.01)
+    axz.set_ylim(0.5, 1.0)
+    axz.set_xlabel("Yanlış pozitif oranı (ilk %1)")
+    axz.set_title("Yakınlaştırma: FPR ≤ %1", fontsize=10.5)
+    axz.xaxis.set_major_formatter(mpl.ticker.FuncFormatter(lambda v, _: tr_pct(100 * v, 1)))
+    h = [mpl.lines.Line2D([], [], color=C.MODEL_COLORS[m], lw=2,
+                          label=f"{C.MODEL_NAMES[m]}  AUC {tr_float(aucs[m], 3)}")
+         for m in EVAL_MODELS]
+    ax.legend(handles=h, loc="lower right", fontsize=9)
+    lo, hi = min(aucs.values()), max(aucs.values())
+    fig.suptitle(f"ROC-AUC modelleri zor ayırıyor: hepsi {tr_float(lo, 3)}–{tr_float(hi, 3)} "
+                 f"aralığında", x=0.01, ha="left", fontsize=12, fontweight="bold", y=1.04)
+    fig.text(0.01, 0.955, "Test seti; dengesiz veride ROC eğrisi düşük FPR bölgesinde "
+             "ayrışıyor (sağ panel)", fontsize=9, color=C.INK_2)
+    return save(fig, "fig11_roc")
+
+
+def plot_pr(pred, best):
+    from sklearn.metrics import average_precision_score, precision_recall_curve
+    fig, ax = plt.subplots(figsize=(7.2, 5))
+    prev = pred["y"].mean()
+    aps = {}
+    for m in EVAL_MODELS:
+        p, r, t = precision_recall_curve(pred["y"], pred[m])
+        aps[m] = average_precision_score(pred["y"], pred[m])
+        ax.step(r, p, where="post", color=C.MODEL_COLORS[m], lw=2,
+                label=f"{C.MODEL_NAMES[m]}  PR-AUC {tr_float(aps[m], 3)}")
+        thr = best[m]["threshold"]
+        i = int(np.searchsorted(t, thr))
+        i = min(i, len(t) - 1)
+        ax.plot(r[i], p[i], "o", ms=8, color=C.MODEL_COLORS[m], mec="white", mew=1.5,
+                zorder=5)
+    ax.axhline(prev, color=C.AXIS, lw=1, ls="--")
+    ax.text(0.01, prev + 0.015, f"rastgele sınıflandırıcı ({tr_pct(100 * prev, 2)})",
+            fontsize=8.5, color=C.INK_2)
+    ax.set_xlim(0, 1.01)
+    ax.set_ylim(0, 1.02)
+    ax.set_xlabel("Recall (yakalanan sahtekarlık oranı)")
+    ax.set_ylabel("Precision (alarmların doğruluk oranı)")
+    h, l = ax.get_legend_handles_labels()
+    h.append(mpl.lines.Line2D([], [], marker="o", ls="", color=C.INK_2, ms=7,
+                              label="seçilen eşik (OOF F1)"))
+    ax.legend(handles=h, loc="lower left", bbox_to_anchor=(0.0, 0.06), fontsize=9)
+    bm = max(aps, key=aps.get)
+    ax.set_title(f"Test setinde en yüksek PR-AUC {C.MODEL_NAMES[bm]}: {tr_float(aps[bm], 3)}",
+                 pad=22)
+    subtitle(ax, "Precision-recall eğrileri; noktalar eğitimde seçilen karar eşiği")
+    return save(fig, "fig12_pr")
+
+
+def plot_confusion(metrics):
+    sub = metrics[metrics["threshold_kind"] == "OOF-F1"].set_index("model")
+    fig, axes = plt.subplots(1, 3, figsize=(11, 3.6), gridspec_kw={"wspace": 0.12})
+    for ax, m in zip(axes, EVAL_MODELS):
+        r = sub.loc[m]
+        M = np.array([[r["tn"], r["fp"]], [r["fn"], r["tp"]]])
+        shade = np.array([[0.08, 0.55], [0.55, 0.9]])
+        cmap = mpl.colors.LinearSegmentedColormap.from_list(
+            "m", ["#ffffff", C.MODEL_COLORS[m]])
+        ax.imshow(shade, cmap=cmap, vmin=0, vmax=1)
+        names = [["Doğru negatif", "Yanlış alarm"], ["Kaçırılan", "Yakalanan"]]
+        for i in range(2):
+            for j in range(2):
+                ax.text(j, i - 0.12, tr_int(M[i, j]), ha="center", va="center",
+                        fontsize=15, fontweight="bold",
+                        color="white" if shade[i, j] > 0.6 else C.INK)
+                ax.text(j, i + 0.22, names[i][j], ha="center", va="center", fontsize=8.5,
+                        color="white" if shade[i, j] > 0.6 else C.INK_2)
+        ax.set_xticks([0, 1])
+        ax.set_xticklabels(["Tahmin: normal", "Tahmin: sahte"], fontsize=8.5)
+        ax.set_yticks([0, 1])
+        ax.set_yticklabels(["Gerçek:\nnormal", "Gerçek:\nsahte"] if m == EVAL_MODELS[0]
+                           else [], fontsize=8.5)
+        ax.tick_params(length=0)
+        ax.grid(False)
+        for s in ax.spines.values():
+            s.set_visible(False)
+        ax.set_title(f"{C.MODEL_NAMES[m]}  ·  eşik {tr_thr(r['threshold'])}",
+                     fontsize=10, loc="left")
+    tot = int(sub.iloc[0][["tp", "fn"]].sum())
+    bm = sub["tp"].idxmax()
+    fig.suptitle(f"{C.MODEL_NAMES[bm]}, testteki {tot} sahtekarlığın "
+                 f"{int(sub.loc[bm, 'tp'])}'ini {int(sub.loc[bm, 'fp'])} yanlış alarmla yakalıyor",
+                 x=0.01, ha="left", fontsize=12, fontweight="bold", y=1.06)
+    fig.text(0.01, 0.97, "Test seti karmaşıklık matrisleri; eşik eğitimdeki OOF tahminlerden "
+             "F1'e göre seçildi", fontsize=9, color=C.INK_2)
+    return save(fig, "fig13_confusion")
+
+
+def plot_threshold(oof, y_train, best):
+    from sklearn.metrics import precision_recall_curve
+    fig, axes = plt.subplots(1, 3, figsize=(11, 3.6), sharey=True,
+                             gridspec_kw={"wspace": 0.08})
+    for ax, m in zip(axes, EVAL_MODELS):
+        p, r, t = precision_recall_curve(y_train, oof[m])
+        f1 = 2 * p * r / np.clip(p + r, 1e-12, None)
+        col = C.MODEL_COLORS[m]
+        ax.plot(t, p[:-1], color=col, lw=1.3, ls="--")
+        ax.plot(t, r[:-1], color=col, lw=1.3, ls=":")
+        ax.plot(t, f1[:-1], color=col, lw=2.2)
+        thr = best[m]["threshold"]
+        ax.axvline(thr, color=C.INK, lw=1)
+        ax.axvline(0.5, color=C.AXIS, lw=1, ls="--")
+        right = thr > 0.75
+        ax.text(thr + (-0.02 if right else 0.02), 0.03, tr_thr(thr), fontsize=8.5,
+                color=C.INK, ha="right" if right else "left",
+                bbox=dict(facecolor="white", edgecolor="none", pad=1))
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1.02)
+        ax.set_xlabel("Karar eşiği")
+        ax.set_title(f"{C.MODEL_NAMES[m]}  ·  F1 {tr_float(best[m]['oof_f1_at_threshold'], 3)}",
+                     fontsize=10, loc="left")
+    axes[0].set_ylabel("Skor (eğitim, OOF)")
+    h = [mpl.lines.Line2D([], [], color=C.INK, lw=2.2, label="F1"),
+         mpl.lines.Line2D([], [], color=C.INK, lw=1.3, ls="--", label="Precision"),
+         mpl.lines.Line2D([], [], color=C.INK, lw=1.3, ls=":", label="Recall"),
+         mpl.lines.Line2D([], [], color=C.AXIS, lw=1, ls="--", label="varsayılan 0,5")]
+    fig.legend(handles=h, loc="upper center", ncol=4, bbox_to_anchor=(0.5, -0.03), fontsize=9)
+    fig.suptitle("Karar eşiği eğitimdeki kat dışı tahminlerden F1'e göre seçildi",
+                 x=0.01, ha="left", fontsize=12, fontweight="bold", y=1.07)
+    fig.text(0.01, 0.975, "Dikey siyah çizgi seçilen eşik; test seti eşik seçiminde "
+             "kullanılmadı", fontsize=9, color=C.INK_2)
+    return save(fig, "fig14_threshold")
+
+
+def plot_feature_importance(models, feature_names, top=15):
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.6), gridspec_kw={"wspace": 0.35})
+    tops = {}
+    for ax, m in zip(axes, ["RF", "XGB"]):
+        clf = models[m].named_steps["clf"]
+        imp = pd.Series(clf.feature_importances_, index=feature_names)
+        imp = imp / imp.sum()
+        s = imp.sort_values().tail(top)
+        tops[m] = s.index[-1]
+        ax.barh(s.index, s.values, color=C.MODEL_COLORS[m], height=0.65)
+        for y, v in enumerate(s.values):
+            ax.text(v + 0.003, y, tr_pct(100 * v, 1), va="center", fontsize=8, color=C.INK)
+        ax.set_xticks([])
+        ax.spines["bottom"].set_visible(False)
+        ax.grid(False)
+        ax.tick_params(axis="y", length=0, labelsize=9, labelcolor=C.INK)
+        ax.set_xlim(0, s.max() * 1.25)
+        kind = "ortalama safsızlık azalması" if m == "RF" else "kazanç (gain)"
+        ax.set_title(f"{C.MODEL_NAMES[m]}  ·  {kind}", fontsize=10, loc="left")
+    same = tops["RF"] == tops["XGB"]
+    title = (f"İki model de en çok {tops['RF']}'e dayanıyor" if same else
+             f"En önemli özellik RF'de {tops['RF']}, XGBoost'ta {tops['XGB']}")
+    fig.suptitle(title, x=0.01, ha="left", fontsize=12, fontweight="bold", y=1.04)
+    fig.text(0.01, 0.955, f"Modelin kendi özellik önemi, toplam %100'e ölçeklendi; ilk {top}",
+             fontsize=9, color=C.INK_2)
+    return save(fig, "fig15_feature_importance")
+
+
+def plot_shap(shap_values, X, top=12, max_points=4000, seed=C.SEED):
+    """shap_values: (n, p) dizi (bias sütunu hariç), X: aynı satırlar, aynı sütunlar."""
+    rng = np.random.default_rng(seed)
+    mean_abs = np.abs(shap_values).mean(axis=0)
+    order = np.argsort(mean_abs)[::-1][:top]
+    idx = rng.choice(len(X), size=min(max_points, len(X)), replace=False)
+    fig, ax = plt.subplots(figsize=(7.6, 5.6))
+    cmap = mpl.colors.LinearSegmentedColormap.from_list(
+        "shap", ["#1b64be", "#cfcfcf", "#c62f30"])
+    for row, j in enumerate(order[::-1]):
+        sv = shap_values[idx, j]
+        fv = X.iloc[idx, j].values
+        lo, hi = np.nanpercentile(fv, [5, 95])
+        c = np.clip((fv - lo) / (hi - lo + 1e-12), 0, 1)
+        jitter = rng.normal(0, 0.11, len(sv))
+        ax.scatter(sv, row + jitter, c=c, cmap=cmap, s=5, alpha=0.6, linewidths=0)
+    ax.axvline(0, color=C.AXIS, lw=1)
+    ax.set_yticks(range(len(order)))
+    ax.set_yticklabels([X.columns[j] for j in order[::-1]], fontsize=9.5, color=C.INK)
+    ax.tick_params(axis="y", length=0)
+    ax.grid(axis="y", visible=False)
+    ax.set_xlabel("SHAP değeri (log-odds; sağa doğru sahtekarlık olasılığı artar)")
+    sm = mpl.cm.ScalarMappable(cmap=cmap, norm=mpl.colors.Normalize(0, 1))
+    cb = fig.colorbar(sm, ax=ax, fraction=0.03, pad=0.02, ticks=[0, 1])
+    cb.ax.set_yticklabels(["düşük", "yüksek"], fontsize=8.5)
+    cb.set_label("Özellik değeri", fontsize=9, color=C.INK_2)
+    cb.outline.set_visible(False)
+    f0 = X.columns[order[0]]
+    ax.set_title(f"XGBoost kararlarını en çok {f0} belirliyor", pad=22)
+    subtitle(ax, f"Test setinden rastgele {tr_int(len(idx))} işlem; ilk {top} özellik, "
+                 "ortalama |SHAP| sırasıyla")
+    return save(fig, "fig16_shap")
+
+
+def plot_calibration(pred, min_n=20):
+    """Güvenilirlik diyagramı. Sahtekarlık oranı çok düşük olduğu için kutular
+    logaritmik aralıklı; en az min_n işlem içeren kutular çizilir."""
+    from sklearn.metrics import brier_score_loss
+    edges = np.array([0, 1e-3, 3e-3, 1e-2, 3e-2, 0.1, 0.3, 0.6, 0.9, 1.0 + 1e-9])
+    floor = 1e-4
+    fig, ax = plt.subplots(figsize=(6.6, 5.2))
+    ax.plot([floor, 1], [floor, 1], color=C.AXIS, lw=1, ls="--")
+    briers = {}
+    y = pred["y"].values
+    for m in EVAL_MODELS:
+        p = pred[m].values
+        briers[m] = brier_score_loss(y, p)
+        b = np.digitize(p, edges) - 1
+        xs, ys = [], []
+        for k in range(len(edges) - 1):
+            mask = b == k
+            if mask.sum() >= min_n:
+                xs.append(max(p[mask].mean(), floor))
+                ys.append(y[mask].mean())
+        xs, ys = np.array(xs), np.array(ys)
+        zero = ys == 0
+        ys_plot = np.where(zero, floor * 1.2, ys)
+        col = C.MODEL_COLORS[m]
+        ax.plot(xs, ys_plot, lw=2, color=col,
+                label=f"{C.MODEL_NAMES[m]}  Brier {tr_float(briers[m], 4)}")
+        ax.plot(xs[~zero], ys_plot[~zero], "o", ms=6, color=col, mec="white", mew=1)
+        ax.plot(xs[zero], ys_plot[zero], "o", ms=6, mfc="white", mec=col, mew=1.5)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlim(floor, 1.05)
+    ax.set_ylim(floor, 1.05)
+    fmt = mpl.ticker.FuncFormatter(lambda v, _: tr_pct(100 * v, 2 if v < 0.01 else 0))
+    ax.xaxis.set_major_formatter(fmt)
+    ax.yaxis.set_major_formatter(fmt)
+    ax.set_xlabel("Ortalama tahmin olasılığı (log ölçek)")
+    ax.set_ylabel("Gerçek sahtekarlık oranı (log ölçek)")
+    ax.legend(loc="upper left", fontsize=9)
+    bm = min(briers, key=briers.get)
+    ax.set_title(f"Olasılıkları en iyi kalibre olan model {C.MODEL_NAMES[bm]}", pad=34)
+    subtitle(ax, f"Test seti; logaritmik aralıklı kutular (en az {min_n} işlem)\n"
+                 "Kesikli çizgi mükemmel kalibrasyon; içi boş nokta: kutuda sahtekarlık yok")
+    return save(fig, "fig17_calibration")
