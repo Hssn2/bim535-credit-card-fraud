@@ -1,0 +1,10 @@
+Çalışma,Model,Değerlendirme,PR-AUC
+Hashemi vd. 2023,Derin öğrenme (en iyi),5-katlı CV,0.7922
+Hashemi vd. 2023,CatBoost + LightGBM oylama,5-katlı CV,0.7672
+Hashemi vd. 2023,Lojistik Regresyon,5-katlı CV,0.7361
+Bu çalışma,Random Forest (XGB-RF),5-katlı CV (eğitim),0.8589389625030891
+Bu çalışma,Random Forest (XGB-RF),test seti,0.8247557530154259
+Bu çalışma,XGBoost,5-katlı CV (eğitim),0.857445548173243
+Bu çalışma,XGBoost,test seti,0.8187856228451893
+Bu çalışma,Lojistik Regresyon,5-katlı CV (eğitim),0.7576557849989201
+Bu çalışma,Lojistik Regresyon,test seti,0.7001781996204143

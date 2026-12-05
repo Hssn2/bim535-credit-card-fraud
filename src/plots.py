@@ -858,3 +858,81 @@ def plot_calibration(pred, min_n=20):
     subtitle(ax, f"Test seti; logaritmik aralıklı kutular (en az {min_n} işlem)\n"
                  "Kesikli çizgi mükemmel kalibrasyon; içi boş nokta: kutuda sahtekarlık yok")
     return save(fig, "fig17_calibration")
+
+
+# ========================================================== LİTERATÜR
+LIT_ROWS = [  # (etiket, çalışma, yıl, model eşlemesi)
+    ("Bu çalışma (test seti)", None, None, {"LR": "LR", "RF": "RF", "XGB": "XGB"}),
+    ("Alfaiz ve Fati, 2022", "Alfaiz ve Fati", 2022, {"LR": "LR", "RF": "RF", "XGB": "XGB"}),
+    ("Alarfaj vd., 2022", "Alarfaj vd.", 2022, {"LR": "LR", "RF": "RF", "XGB": "XGB"}),
+    ("Hashemi vd., 2023", "Hashemi vd.", 2023, {"LR": "LR", "XGB": "XGB"}),
+    ("Ileberi vd., 2021", "Ileberi vd.", 2021, {"LR": "LR", "RF": "RF", "XGB": "XGB"}),
+    ("Ileberi vd., 2022", "Ileberi vd.", 2022, {"LR": "LR", "RF": "RF"}),
+    ("Ileberi vd., 2021\nSMOTE bölmeden önce", "Ileberi vd.", 2021,
+     {"LR": "LR_SMOTE_ADA", "RF": "RF_SMOTE_ADA", "XGB": "XGB_SMOTE_ADA"}),
+]
+
+
+def plot_literature(lit, ours):
+    """lit: literature/literature.csv, ours: {model: test F1 (OOF eşiği)}."""
+    fig, axes = plt.subplots(1, 3, figsize=(11, 4.4), sharey=True,
+                             gridspec_kw={"wspace": 0.08})
+    ys = np.arange(len(LIT_ROWS))[::-1]
+    for ax, m in zip(axes, EVAL_MODELS):
+        col = C.MODEL_COLORS[m]
+        for y, (label, study, year, mapping) in zip(ys, LIT_ROWS):
+            if m not in mapping:
+                ax.text(0.02, y, "yok", va="center", fontsize=8, color=C.AXIS)
+                continue
+            if study is None:
+                v, proto = ours[m], "ours"
+            else:
+                r = lit[(lit.study == study) & (lit.year == year) & (lit.model == mapping[m])]
+                if r.empty:
+                    continue
+                v, proto = float(r.f1.iloc[0]), r.protocol.iloc[0]
+            ax.plot([0, v], [y, y], color=C.GRID, lw=1, zorder=1)
+            kw = dict(ms=8, color=col, zorder=3)
+            if proto == "ours":
+                ax.plot(v, y, "o", ms=11, color=col, mec=C.INK, mew=1.4, zorder=4)
+            elif proto == "leak":
+                ax.plot(v, y, "o", mfc="white", mec=col, mew=1.8, **{k: kw[k] for k in ("ms", "zorder")})
+            elif proto == "unclear":
+                ax.plot(v, y, "D", ms=6.5, color=col, zorder=3)
+            else:
+                ax.plot(v, y, "o", **kw)
+            right = v > 0.9
+            ax.text(v + (-0.03 if right else 0.03), y + 0.28, tr_float(v, 3), fontsize=8,
+                    ha="right" if right else "left", va="center",
+                    color=C.INK, fontweight="bold" if proto == "ours" else "normal")
+        ax.set_xlim(0, 1.04)
+        ax.set_ylim(-0.6, len(LIT_ROWS) - 0.4)
+        ax.set_xlabel("F1 (sahtekarlık sınıfı)")
+        ax.set_title(SHORT_NAMES[m], fontsize=10.5, loc="left", color=col)
+        ax.grid(axis="y", visible=False)
+        ax.xaxis.set_major_locator(mpl.ticker.MultipleLocator(0.2))
+        ax.xaxis.set_major_formatter(mpl.ticker.FuncFormatter(lambda v, _: tr_float(v, 1)))
+    axes[0].set_yticks(ys)
+    axes[0].set_yticklabels([r[0] for r in LIT_ROWS], fontsize=9, color=C.INK)
+    axes[0].get_yticklabels()[0].set_fontweight("bold")
+    axes[0].tick_params(axis="y", length=0)
+    # Hashemi LR: 0,5 eşiğinde sınıf ağırlıklı LR
+    h = [mpl.lines.Line2D([], [], marker="o", ls="", color=C.INK_2, ms=7,
+                          label="gerçek sınıf dağılımında test/CV"),
+         mpl.lines.Line2D([], [], marker="D", ls="", color=C.INK_2, ms=6,
+                          label="değerlendirme protokolü belirsiz"),
+         mpl.lines.Line2D([], [], marker="o", ls="", mfc="white", mec=C.INK_2, mew=1.6, ms=7,
+                          label="SMOTE bölmeden önce (test setinde sentetik örnek)")]
+    fig.legend(handles=h, loc="upper center", ncol=3, bbox_to_anchor=(0.55, -0.01), fontsize=8.5)
+    trees = lit[lit.model.isin(["RF", "XGB"])]
+    real = trees[trees.protocol == "real"].f1
+    leak = lit[(lit.protocol == "leak") & lit.model.str.match(r"^(RF|XGB)_")].f1
+    lo, hi = tr_float(leak.min(), 2), tr_float(leak.max(), 2)
+    leak_txt = f"≈{hi}" if lo == hi else f"{lo}–{hi}"
+    fig.suptitle(f"Ağaç modellerinde F1 gerçek dağılımda {tr_float(real.min(), 2)}–"
+                 f"{tr_float(real.max(), 2)}; SMOTE'u bölmeden önce uygulayan çalışmada "
+                 f"{leak_txt}", x=0.01, ha="left", fontsize=12, fontweight="bold", y=1.06)
+    fig.text(0.01, 0.975, "Aynı Kaggle veri seti (ULB); yayınlanan F1 değerleri, yalnızca precision ve "
+             "recall verilmişse onlardan hesaplandı. Hashemi vd. LR: sınıf ağırlıklı, eşik 0,5",
+             fontsize=8.5, color=C.INK_2)
+    return save(fig, "fig19_literature")
