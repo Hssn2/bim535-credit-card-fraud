@@ -863,11 +863,12 @@ def plot_calibration(pred, min_n=20):
 # ========================================================== LİTERATÜR
 LIT_ROWS = [  # (etiket, çalışma, yıl, model eşlemesi)
     ("Bu çalışma (test seti)", None, None, {"LR": "LR", "RF": "RF", "XGB": "XGB"}),
-    ("Alfaiz ve Fati, 2022", "Alfaiz ve Fati", 2022, {"LR": "LR", "RF": "RF", "XGB": "XGB"}),
-    ("Alarfaj vd., 2022", "Alarfaj vd.", 2022, {"LR": "LR", "RF": "RF", "XGB": "XGB"}),
+    ("Leevy vd., 2023", "Leevy vd.", 2023, {"LR": "LR", "RF": "RF", "XGB": "XGB"}),
+    ("Salekshahrezaee vd., 2023", "Salekshahrezaee vd.", 2023, {"RF": "RF", "XGB": "XGB"}),
     ("Hashemi vd., 2023", "Hashemi vd.", 2023, {"LR": "LR", "XGB": "XGB"}),
-    ("Ileberi vd., 2021", "Ileberi vd.", 2021, {"LR": "LR", "RF": "RF", "XGB": "XGB"}),
+    ("Alarfaj vd., 2022", "Alarfaj vd.", 2022, {"LR": "LR", "RF": "RF", "XGB": "XGB"}),
     ("Ileberi vd., 2022", "Ileberi vd.", 2022, {"LR": "LR", "RF": "RF"}),
+    ("Ileberi vd., 2021", "Ileberi vd.", 2021, {"LR": "LR", "RF": "RF", "XGB": "XGB"}),
     ("Ileberi vd., 2021\nSMOTE bölmeden önce", "Ileberi vd.", 2021,
      {"LR": "LR_SMOTE_ADA", "RF": "RF_SMOTE_ADA", "XGB": "XGB_SMOTE_ADA"}),
 ]
