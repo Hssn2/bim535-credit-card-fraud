@@ -1,0 +1,79 @@
+{
+  "XGB": {
+    "model": "XGB",
+    "strategy": "smote",
+    "clf_params": {
+      "n_estimators": 500,
+      "learning_rate": 0.0627942094504927,
+      "max_depth": 10,
+      "subsample": 0.5585734863721857,
+      "colsample_bytree": 0.5062656744362932,
+      "min_child_weight": 1.2151262985664624
+    },
+    "sampler_params": {
+      "k_neighbors": 6,
+      "sampling_strategy": 0.8296226409905626
+    },
+    "best_trial": 90,
+    "cv_pr_auc": 0.8574455481732439,
+    "cv_pr_auc_std": 0.03441103538445121,
+    "search_best_value": 0.8574455481732439,
+    "threshold": 0.8935967087745667,
+    "oof_f1_at_threshold": 0.876750700280112,
+    "n_complete": 50,
+    "n_pruned": 50,
+    "tuning_seconds": 1041.667366,
+    "cv_fit_seconds": 2.427192620000278,
+    "final_fit_seconds": 2.716366599999674,
+    "xgb_device": "cuda"
+  },
+  "LR": {
+    "model": "LR",
+    "strategy": "none",
+    "clf_params": {
+      "C": 0.20183875969476034,
+      "penalty": "l2",
+      "solver": "liblinear"
+    },
+    "sampler_params": null,
+    "best_trial": 91,
+    "cv_pr_auc": 0.7576557849989207,
+    "cv_pr_auc_std": 0.0323191192949552,
+    "search_best_value": 0.7576557849989207,
+    "threshold": 0.06948334361487049,
+    "oof_f1_at_threshold": 0.7892030848329049,
+    "n_complete": 65,
+    "n_pruned": 35,
+    "tuning_seconds": 932.723076,
+    "cv_fit_seconds": 1.3873470599999564,
+    "final_fit_seconds": 1.4797603999995772,
+    "xgb_device": null
+  },
+  "RF": {
+    "model": "RF",
+    "strategy": "smote",
+    "clf_params": {
+      "n_estimators": 600,
+      "max_depth": 22,
+      "subsample": 0.8666056433477984,
+      "colsample_bynode": 0.20900610503177025,
+      "min_child_weight": 0.37283585862362445
+    },
+    "sampler_params": {
+      "k_neighbors": 9,
+      "sampling_strategy": 0.1023340837952154
+    },
+    "best_trial": 98,
+    "cv_pr_auc": 0.858938962503089,
+    "cv_pr_auc_std": 0.03666587165883464,
+    "search_best_value": 0.858938962503089,
+    "threshold": 0.5994451195001602,
+    "oof_f1_at_threshold": 0.8660968660968661,
+    "n_complete": 73,
+    "n_pruned": 27,
+    "tuning_seconds": 7076.818526,
+    "cv_fit_seconds": 21.80260438000041,
+    "final_fit_seconds": 27.91163179999785,
+    "xgb_device": "cpu"
+  }
+}

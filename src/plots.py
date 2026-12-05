@@ -427,7 +427,8 @@ def plot_strategy_heatmap(summary):
 
 
 # ================================================================ OPTUNA
-STRAT_COLORS = {"none": "#8a8a8a", "class_weight": "#257de0", "smote": "#f47230"}
+# Model renkleriyle (mavi/turuncu/yeşil) karışmasın diye ayrı tonlar
+STRAT_COLORS = {"none": "#9c9c9c", "class_weight": "#7b61c9", "smote": "#c99a1a"}
 
 PARAM_NAMES = {
     "strategy": "Dengeleme stratejisi", "C": "C (düzenlileştirme)", "penalty": "Ceza (L1/L2)",
@@ -460,7 +461,7 @@ def plot_optuna_history(trials, baseline, models=("LR", "RF", "XGB")):
             ax.scatter(d["number"], d["value"], s=16, color=color, alpha=0.75,
                        linewidths=0, label=C.STRATEGY_NAMES[s], zorder=2)
         best = done.set_index("number")["value"].cummax()
-        ax.step(best.index, best.values, where="post", color=C.MODEL_COLORS[m], lw=2,
+        ax.step(best.index, best.values, where="post", color=C.INK, lw=1.8,
                 zorder=3)
         base = _baseline_best(baseline, m)
         ax.axhline(base, color=C.INK_2, lw=1, ls="--", zorder=1)
@@ -503,12 +504,22 @@ def plot_param_importance(importances, models=("LR", "RF", "XGB"), top=8):
     """importances: {model: Series(param -> önem)}"""
     fig, axes = plt.subplots(1, len(models), figsize=(11, 3.6),
                              gridspec_kw={"wspace": 0.75})
+    kept = {m: importances[m][importances[m] >= 0.005].sort_values(ascending=False).head(top)
+            for m in models}
+    n_max = max(len(s) for s in kept.values())
+    tops = {}
     for ax, m in zip(axes, models):
-        s = importances[m]
-        s = s[s >= 0.005].sort_values(ascending=True).tail(top)
-        labels = [PARAM_NAMES.get(p, p) for p in s.index]
-        ax.barh(labels, s.values, color=C.MODEL_COLORS[m], height=0.62)
-        for y, v in enumerate(s.values):
+        s = kept[m]
+        t = PARAM_NAMES.get(s.index[0], s.index[0])
+        if not t.split()[0].isupper():  # cümle içinde küçük harf (C, SMOTE hariç)
+            t = t[0].lower() + t[1:]
+        tops[m] = t
+        ys = np.arange(len(s))  # en önemli en üstte; çubuk kalınlığı panelden bağımsız
+        ax.barh(ys, s.values, color=C.MODEL_COLORS[m], height=0.62)
+        ax.set_yticks(ys)
+        ax.set_yticklabels([PARAM_NAMES.get(p, p) for p in s.index])
+        ax.set_ylim(n_max - 0.5, -0.5)
+        for y, v in zip(ys, s.values):
             ax.text(v + 0.01, y, tr_pct(100 * v, 0), va="center", fontsize=8.5,
                     color=C.INK)
         ax.set_xlim(0, max(0.35, s.max() * 1.3))
@@ -517,12 +528,16 @@ def plot_param_importance(importances, models=("LR", "RF", "XGB"), top=8):
         ax.grid(False)
         ax.tick_params(axis="y", length=0, labelsize=9, labelcolor=C.INK)
         ax.set_title(C.MODEL_NAMES[m], fontsize=10.5, loc="left")
-    fig.suptitle("PR-AUC'yi en çok etkileyen hiperparametreler", x=0.01, ha="left",
-                 fontsize=12, fontweight="bold", y=1.08)
+    short = {"LR": "LR'de", "RF": "RF'de", "XGB": "XGBoost'ta"}
+    fig.suptitle("En etkili ayar " + ", ".join(f"{short.get(m, m)} {tops[m]}" for m in models),
+                 x=0.01, ha="left", fontsize=12, fontweight="bold", y=1.08)
     fig.text(0.01, 0.98, "Optuna fANOVA önem skoru (model başına toplam %100); "
              "yalnızca tamamlanan denemeler, %0,5'in altındakiler gösterilmedi",
              fontsize=9, color=C.INK_2)
     return save(fig, "fig10_param_importance")
+
+
+USED_DEVICE = {"LR": "cpu", "RF": "cpu", "XGB": "cuda"}
 
 
 def plot_train_time(tt):
@@ -538,8 +553,9 @@ def plot_train_time(tt):
     for y, (lab, row) in zip(ys, g.iterrows()):
         model = lab.split(" ")[0]
         gpu = "CUDA" in lab
+        used = USED_DEVICE.get(model, "cpu") == ("cuda" if gpu else "cpu")
         ax.barh(y, row["median"], height=0.58, color=C.MODEL_COLORS[model],
-                alpha=1 if gpu or model == "LR" else 0.45)
+                alpha=1 if used else 0.4)
         ax.plot([row["min"], row["max"]], [y, y], color=C.INK, lw=1)
         ax.text(row["max"] * 1.12, y, f"{tr_float(row['median'], 1)} sn", va="center",
                 fontsize=9.5, color=C.INK)
@@ -569,13 +585,16 @@ def plot_train_time(tt):
     else:
         title = "En iyi ayarlarla eğitim süreleri"
     ax.set_title(title, pad=34)
-    subtitle(ax, f"En iyi Optuna ayarları, 3 tekrarın medyanı (çizgi: en az–en çok)\n"
+    subtitle(ax, f"En iyi Optuna ayarları, 3 tekrarın medyanı (çizgi: en az–en çok); "
+                 f"koyu: projede kullanılan cihaz\n"
                  f"CPU: {cpu} · GPU: {gpu_name}")
     return save(fig, "fig18_train_time")
 
 
 # ======================================================= TEST DEĞERLENDİRMESİ
 EVAL_MODELS = ["LR", "RF", "XGB"]
+# Panel başlıkları için kısa adlar (RF uygulaması açıklaması lejant ve metinde)
+SHORT_NAMES = {"LR": "Lojistik Regresyon", "RF": "Random Forest", "XGB": "XGBoost"}
 
 
 def _legend_models(ax, extra=None, loc="lower left"):
@@ -619,10 +638,11 @@ def plot_pr(pred, best):
     fig, ax = plt.subplots(figsize=(7.2, 5))
     prev = pred["y"].mean()
     aps = {}
+    widths = {"LR": 2, "RF": 3.6, "XGB": 1.7}  # RF altta kalın, XGB üstte ince
     for m in EVAL_MODELS:
         p, r, t = precision_recall_curve(pred["y"], pred[m])
         aps[m] = average_precision_score(pred["y"], pred[m])
-        ax.step(r, p, where="post", color=C.MODEL_COLORS[m], lw=2,
+        ax.step(r, p, where="post", color=C.MODEL_COLORS[m], lw=widths.get(m, 2),
                 label=f"{C.MODEL_NAMES[m]}  PR-AUC {tr_float(aps[m], 3)}")
         thr = best[m]["threshold"]
         i = int(np.searchsorted(t, thr))
@@ -640,9 +660,14 @@ def plot_pr(pred, best):
     h.append(mpl.lines.Line2D([], [], marker="o", ls="", color=C.INK_2, ms=7,
                               label="seçilen eşik (OOF F1)"))
     ax.legend(handles=h, loc="lower left", bbox_to_anchor=(0.0, 0.06), fontsize=9)
-    bm = max(aps, key=aps.get)
-    ax.set_title(f"Test setinde en yüksek PR-AUC {C.MODEL_NAMES[bm]}: {tr_float(aps[bm], 3)}",
-                 pad=22)
+    rank = sorted(aps, key=aps.get, reverse=True)
+    a, b = rank[0], rank[1]
+    if aps[a] - aps[b] < 0.02:
+        title = (f"Testte {SHORT_NAMES[a]} ve {SHORT_NAMES[b]} başa baş "
+                 f"(PR-AUC {tr_float(aps[a], 3)} / {tr_float(aps[b], 3)})")
+    else:
+        title = f"Test setinde en yüksek PR-AUC {SHORT_NAMES[a]}: {tr_float(aps[a], 3)}"
+    ax.set_title(title, pad=22)
     subtitle(ax, "Precision-recall eğrileri; noktalar eğitimde seçilen karar eşiği")
     return save(fig, "fig12_pr")
 
@@ -674,11 +699,11 @@ def plot_confusion(metrics):
         ax.grid(False)
         for s in ax.spines.values():
             s.set_visible(False)
-        ax.set_title(f"{C.MODEL_NAMES[m]}  ·  eşik {tr_thr(r['threshold'])}",
+        ax.set_title(f"{SHORT_NAMES[m]}  ·  eşik {tr_thr(r['threshold'])}",
                      fontsize=10, loc="left")
     tot = int(sub.iloc[0][["tp", "fn"]].sum())
     bm = sub["tp"].idxmax()
-    fig.suptitle(f"{C.MODEL_NAMES[bm]}, testteki {tot} sahtekarlığın "
+    fig.suptitle(f"{SHORT_NAMES[bm]}, testteki {tot} sahtekarlığın "
                  f"{int(sub.loc[bm, 'tp'])}'ini {int(sub.loc[bm, 'fp'])} yanlış alarmla yakalıyor",
                  x=0.01, ha="left", fontsize=12, fontweight="bold", y=1.06)
     fig.text(0.01, 0.97, "Test seti karmaşıklık matrisleri; eşik eğitimdeki OOF tahminlerden "
@@ -707,7 +732,7 @@ def plot_threshold(oof, y_train, best):
         ax.set_xlim(0, 1)
         ax.set_ylim(0, 1.02)
         ax.set_xlabel("Karar eşiği")
-        ax.set_title(f"{C.MODEL_NAMES[m]}  ·  F1 {tr_float(best[m]['oof_f1_at_threshold'], 3)}",
+        ax.set_title(f"{SHORT_NAMES[m]}  ·  F1 {tr_float(best[m]['oof_f1_at_threshold'], 3)}",
                      fontsize=10, loc="left")
     axes[0].set_ylabel("Skor (eğitim, OOF)")
     h = [mpl.lines.Line2D([], [], color=C.INK, lw=2.2, label="F1"),
@@ -793,24 +818,28 @@ def plot_calibration(pred, min_n=20):
     floor = 1e-5
     fig, ax = plt.subplots(figsize=(6.6, 5.2))
     ax.plot([floor, 1], [floor, 1], color=C.AXIS, lw=1, ls="--")
-    briers = {}
+    briers, eces, logerr = {}, {}, {}
     y = pred["y"].values
     for m in EVAL_MODELS:
         p = pred[m].values
         briers[m] = brier_score_loss(y, p)
         b = np.digitize(p, edges) - 1
-        xs, ys = [], []
+        xs, ys, errs, ece = [], [], [], 0.0
         for k in range(len(edges) - 1):
             mask = b == k
             if mask.sum() >= min_n:
                 xs.append(max(p[mask].mean(), floor))
                 ys.append(y[mask].mean())
+                errs.append(abs(np.log10(max(ys[-1], floor)) - np.log10(xs[-1])))
+                ece += mask.mean() * abs(ys[-1] - p[mask].mean())
+        eces[m], logerr[m] = ece, float(np.mean(errs))
         xs, ys = np.array(xs), np.array(ys)
         zero = ys == 0
         ys_plot = np.where(zero, floor * 1.2, ys)
         col = C.MODEL_COLORS[m]
         ax.plot(xs, ys_plot, lw=2, color=col,
-                label=f"{C.MODEL_NAMES[m]}  Brier {tr_float(briers[m], 4)}")
+                label=f"{SHORT_NAMES[m]}  Brier {tr_float(briers[m], 4)} · "
+                      f"ECE {tr_float(eces[m], 4)}")
         ax.plot(xs[~zero], ys_plot[~zero], "o", ms=6, color=col, mec="white", mew=1)
         ax.plot(xs[zero], ys_plot[zero], "o", ms=6, mfc="white", mec=col, mew=1.5)
     ax.set_xscale("log")
@@ -824,8 +853,8 @@ def plot_calibration(pred, min_n=20):
     ax.set_xlabel("Ortalama tahmin olasılığı (log ölçek)")
     ax.set_ylabel("Gerçek sahtekarlık oranı (log ölçek)")
     ax.legend(loc="upper left", fontsize=9)
-    bm = min(briers, key=briers.get)
-    ax.set_title(f"Olasılıkları en iyi kalibre olan model {C.MODEL_NAMES[bm]}", pad=34)
+    bm = min(logerr, key=logerr.get)
+    ax.set_title(f"Olasılıkları köşegene en yakın model {SHORT_NAMES[bm]}", pad=34)
     subtitle(ax, f"Test seti; logaritmik aralıklı kutular (en az {min_n} işlem)\n"
                  "Kesikli çizgi mükemmel kalibrasyon; içi boş nokta: kutuda sahtekarlık yok")
     return save(fig, "fig17_calibration")

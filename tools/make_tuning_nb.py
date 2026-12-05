@@ -50,6 +50,18 @@ md("## Eğitim süresi: CPU ve GPU"),
 code("tt = pd.read_csv(C.TABLE_DIR / 'train_time.csv')\n"
      "display(tt.groupby('label')['seconds'].median().to_frame('medyan sn'))\n"
      "display(Image(P.plot_train_time(tt), width=650))"),
+md("## Yorum\n\n"
+   "- **Optuna her modelde taban sonucu geçti, ama kazanç küçük:** LR 0,753 → 0,758, Random Forest 0,844 → 0,859, "
+   "XGBoost 0,847 → 0,857. Farklar katlar arası standart sapmanın (~0,03) altında; varsayılan ayarlar bu veri setinde zaten güçlü.\n"
+   "- **Ağaç modellerinde TPE hızla SMOTE'a yöneldi:** Random Forest'ta 100 denemenin 94'ü, XGBoost'ta 93'ü SMOTE'luydu. "
+   "Lojistik Regresyonda en iyi seçenek dengeleme yapmamak (tamamlanan 65 denemenin 44'ü). Bu yüzden fANOVA'da \"dengeleme stratejisi\" "
+   "önemi ~%1 görünüyor: tamamlanan denemelerin neredeyse hepsi aynı stratejiyi kullanıyor.\n"
+   "- **En etkili ayarlar:** LR'de tek belirleyici C (%99). Random Forest'ta SMOTE oranı ve k birlikte %48; en iyi RF hafif bir aşırı örneklemeyle "
+   "(azınlık/çoğunluk oranı 0,10, k = 9), 600 derin ağaç (derinlik 22) ve düğüm başına %21 sütunla geldi. XGBoost'ta en küçük çocuk ağırlığı (%31), "
+   "derinlik ve satır örneklemesi öne çıkıyor; en iyi ayar 500 ağaç, öğrenme oranı 0,063, derinlik 10 ve daha güçlü bir SMOTE (oran 0,83).\n"
+   "- **GPU her zaman hızlı değil:** XGBoost GPU'da 2,8 kat hızlandı (7,1 → 2,5 sn). Derin ağaçlı Random Forest ise GPU'da 3,2 kat yavaş "
+   "(27,5 → 88,6 sn). Derin ağaçlarda düğüm sayısı katlanarak artıyor ve her düğüme çok az örnek düşüyor; GPU'nun paralelliği bu durumda iyi "
+   "kullanılamıyor. Bu yüzden RF araması 6 çekirdekli CPU'da yapıldı (100 deneme, 118 dk)."),
 ]
 nb.metadata["kernelspec"] = {"name": "python3", "display_name": "Python 3", "language": "python"}
 nbf.write(nb, "notebooks/03_tuning.ipynb")

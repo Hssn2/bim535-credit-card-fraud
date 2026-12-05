@@ -69,3 +69,29 @@ def bootstrap_ci(y, proba, threshold=0.5, n=1000, seed=C.SEED, alpha=0.05):
     df = pd.DataFrame(out)
     lo, hi = df.quantile(alpha / 2), df.quantile(1 - alpha / 2)
     return pd.DataFrame({"low": lo, "high": hi})
+
+
+def paired_bootstrap_diff(y, probas: dict, pairs, n=1000, seed=C.SEED, alpha=0.05):
+    """Aynı bootstrap örneklemlerinde model çiftleri arasındaki PR-AUC farkı.
+
+    probas: {model: olasılık dizisi}, pairs: [(a, b), ...] → fark a − b.
+    Döner: her çift için ortalama fark, %95 aralık ve farkın ≤ 0 çıktığı oran.
+    """
+    y = np.asarray(y)
+    rng = np.random.default_rng(seed)
+    diffs = {p: [] for p in pairs}
+    for _ in range(n):
+        idx = rng.integers(0, len(y), len(y))
+        if y[idx].sum() == 0:
+            continue
+        ap = {m: average_precision_score(y[idx], np.asarray(p)[idx]) for m, p in probas.items()}
+        for a, b in pairs:
+            diffs[(a, b)].append(ap[a] - ap[b])
+    rows = []
+    for (a, b), d in diffs.items():
+        d = np.array(d)
+        rows.append({"a": a, "b": b, "diff_mean": d.mean(),
+                     "low": np.percentile(d, 100 * alpha / 2),
+                     "high": np.percentile(d, 100 * (1 - alpha / 2)),
+                     "p_le_0": float((d <= 0).mean())})
+    return pd.DataFrame(rows)

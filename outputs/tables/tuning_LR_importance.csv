@@ -1,0 +1,6 @@
+param,importance
+C,0.9932822264031052
+penalty,0.003686818223536927
+strategy,0.0030309553733578296
+smote_k,0.0
+smote_ratio,0.0

@@ -70,6 +70,18 @@ python -m src.benchmark    # en iyi ayarlarla eğitim süresi, RF ve XGBoost CPU
 6. Karar eşiği, en iyi ayarın kat dışı (OOF) tahminlerinden F1'i en yüksek yapacak şekilde seçilir.
 7. Test seti yalnızca en son, bir kez kullanılır.
 
+## Sonuçlar
+
+Test seti (56.746 işlem, 95 sahtekarlık); eşik eğitimdeki kat dışı tahminlerden F1'e göre seçildi; köşeli parantez 1.000 bootstrap ile %95 güven aralığı.
+
+| Model | Dengeleme | CV PR-AUC | Test PR-AUC | Test F1 | Yakalanan / yanlış alarm |
+|---|---|---|---|---|---|
+| Lojistik Regresyon | yok | 0,758 | 0,700 [0,601–0,797] | 0,791 | 72 / 15 |
+| Random Forest (XGB-RF) | SMOTE | 0,859 | 0,825 [0,750–0,896] | 0,840 | 71 / 3 |
+| XGBoost | SMOTE | 0,857 | 0,819 [0,741–0,892] | 0,864 | 73 / 1 |
+
+Random Forest ile XGBoost arasındaki PR-AUC farkı anlamlı değil (eşleştirilmiş bootstrap: +0,006 [−0,009; 0,022]); ikisi de Lojistik Regresyondan anlamlı biçimde iyi. Eğitim süresi (RTX 3080, Ryzen 5 5600X): XGBoost GPU'da 2,5 sn, CPU'da 7,1 sn; derin ağaçlı Random Forest CPU'da 27,5 sn, GPU'da 88,6 sn. Ayrıntılar: `notebooks/03_tuning.ipynb`, `notebooks/04_evaluation.ipynb`.
+
 ## Klasör yapısı
 
 ```text
