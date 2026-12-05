@@ -40,20 +40,26 @@ def xgb_device() -> str:
 
 
 def make_classifier(name, strategy, params=None, pos_weight=None):
+    """params içinde verilen değerler varsayılanların önüne geçer
+    (ör. Optuna'nın seçtiği class_weight, scale_pos_weight veya device)."""
     params = dict(params or {})
     balanced = "balanced" if strategy == "class_weight" else None
     if name == "LR":
         params.setdefault("max_iter", 3000)
-        return LogisticRegression(class_weight=balanced, random_state=C.SEED, **params)
+        params.setdefault("class_weight", balanced)
+        return LogisticRegression(random_state=C.SEED, **params)
     if name == "RF":
         params.setdefault("n_estimators", 100)
-        return RandomForestClassifier(class_weight=balanced, n_jobs=-1,
-                                      random_state=C.SEED, **params)
+        params.setdefault("class_weight", balanced)
+        params.setdefault("n_jobs", -1)
+        return RandomForestClassifier(random_state=C.SEED, **params)
     if name == "XGB":
         if strategy == "class_weight":
             params.setdefault("scale_pos_weight", pos_weight)
-        return XGBClassifier(tree_method="hist", device=xgb_device(), eval_metric="aucpr",
-                             n_jobs=-1, random_state=C.SEED, **params)
+        params.setdefault("device", xgb_device())
+        params.setdefault("n_jobs", -1)
+        return XGBClassifier(tree_method="hist", eval_metric="aucpr",
+                             random_state=C.SEED, **params)
     raise ValueError(name)
 
 

@@ -39,13 +39,25 @@ Notebook'ları sırayla çalıştırın. Her biri grafiklerini `outputs/figures/
 | `03_tuning.ipynb` | Optuna ile hiperparametre ayarı |
 | `04_evaluation.ipynb` | Test değerlendirmesi, eşik ayarı, SHAP |
 
+Ağır hesaplamalar komut satırından çalışır, notebook'lar sonuçlarını okur:
+
+```bash
+python -m src.baseline     # 3 model × 4 strateji, 5 katlı CV
+python -m src.tuning       # Optuna: LR 100, XGBoost 100, RF 50 deneme
+python -m src.benchmark    # en iyi ayarlarla eğitim süresi, XGBoost CPU ve GPU
+```
+
+`src.tuning` yarıda kesilirse aynı komut kaldığı yerden devam eder (`outputs/optuna.db`). Tek model için `--model XGB`, süre sınırı için `--timeout 3600` verilebilir.
+
 ## Deney tasarımı
 
 1. Yinelenen 1.081 satır silinir; stratified %80 eğitim / %20 test bölmesi (`random_state=42`).
 2. `Time` ve `Amount` RobustScaler ile ölçeklenir.
 3. SMOTE ve alt örnekleme yalnızca eğitim katlarında, `imblearn.Pipeline` içinde uygulanır (veri sızıntısı yok).
 4. 5 katlı stratified çapraz doğrulama; ana metrik PR-AUC (average precision).
-5. Test seti yalnızca en son, bir kez kullanılır.
+5. Optuna (TPE, MedianPruner) her model için dengesizlik stratejisini (yok, sınıf ağırlığı, SMOTE) ve model hiperparametrelerini birlikte arar. Alt örnekleme taban deneylerde her modelde PR-AUC'yi düşürdüğü için aramaya alınmadı.
+6. Karar eşiği, en iyi ayarın kat dışı (OOF) tahminlerinden F1'i en yüksek yapacak şekilde seçilir.
+7. Test seti yalnızca en son, bir kez kullanılır.
 
 ## Klasör yapısı
 
