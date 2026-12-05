@@ -208,7 +208,7 @@ def finalize(name, study, X, y):
     t0 = time.perf_counter()
     final = clone(pipe).fit(X, y)
     final_fit = time.perf_counter() - t0
-    joblib.dump(final, C.MODEL_DIR / f"{name}_final.joblib")
+    joblib.dump(final, C.MODEL_DIR / f"{name}_final.joblib", compress=3)
 
     states = [t.state for t in study.trials]
     info = {
