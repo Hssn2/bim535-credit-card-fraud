@@ -140,7 +140,10 @@ def log_trial(name, total):
             best = f"{study.best_value:.4f}"
         except ValueError:
             best = "-"
-        val = "budandı" if trial.value is None else f"{trial.value:.4f}"
+        # Budanan denemelerde Optuna son ara değeri (ilk katların ortalaması)
+        # saklar; bu değer tam CV ile karşılaştırılamaz.
+        pruned = trial.state == optuna.trial.TrialState.PRUNED
+        val = "budandı" if pruned or trial.value is None else f"{trial.value:.4f}"
         secs = trial.duration.total_seconds() if trial.duration else 0
         log.info(f"{name} {done:>3}/{total} | PR-AUC {val:<8} | "
                  f"{trial.params.get('strategy', '?'):<12} | en iyi {best} | {secs:.0f} sn")
