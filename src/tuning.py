@@ -44,7 +44,9 @@ from .models import make_pipeline, xgb_device
 
 N_TRIALS = {"LR": 100, "RF": 50, "XGB": 100}
 TUNE_STRATEGIES = ["none", "class_weight", "smote"]
-STUDY_VERSION = "v1"
+# RF v2: v1 arama uzayı CPU'da çok yavaştı (tek deneme 30 dk'yı aşabiliyordu);
+# ağaç sayısı 400 ile, özellik oranı sqrt/log2/0,3 ile sınırlandı.
+STUDY_VERSION = {"LR": "v1", "XGB": "v1", "RF": "v2"}
 
 DB_PATH = C.ROOT / "outputs" / "optuna.db"
 BEST_JSON = C.TABLE_DIR / "tuning_best.json"
@@ -72,11 +74,11 @@ def suggest(trial, name, pos_weight):
         }
     elif name == "RF":
         clf = {
-            "n_estimators": trial.suggest_int("n_estimators", 100, 800, step=50),
+            "n_estimators": trial.suggest_int("n_estimators", 100, 400, step=50),
             "max_depth": trial.suggest_int("max_depth", 4, 30),
             "min_samples_leaf": trial.suggest_int("min_samples_leaf", 1, 20),
             "max_features": trial.suggest_categorical(
-                "max_features", ["sqrt", "log2", 0.3, 0.5, 0.8]),
+                "max_features", ["sqrt", "log2", 0.3]),
         }
         if strategy == "class_weight":
             clf["class_weight"] = trial.suggest_categorical(
@@ -153,7 +155,7 @@ def storage():
 
 
 def load_study(name):
-    return optuna.load_study(study_name=f"{name}_{STUDY_VERSION}", storage=storage())
+    return optuna.load_study(study_name=f"{name}_{STUDY_VERSION[name]}", storage=storage())
 
 
 def tune(name, X, y, n_trials, timeout=None):
@@ -163,7 +165,7 @@ def tune(name, X, y, n_trials, timeout=None):
         sampler = optuna.samplers.TPESampler(seed=C.SEED, multivariate=True, group=True,
                                              n_startup_trials=10)
     study = optuna.create_study(
-        study_name=f"{name}_{STUDY_VERSION}", storage=storage(), load_if_exists=True,
+        study_name=f"{name}_{STUDY_VERSION[name]}", storage=storage(), load_if_exists=True,
         direction="maximize", sampler=sampler,
         pruner=optuna.pruners.MedianPruner(n_startup_trials=10, n_warmup_steps=1),
     )
