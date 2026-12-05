@@ -28,7 +28,7 @@ METRIC_CSV = C.TABLE_DIR / "test_metrics.csv"
 def load_model(name):
     m = joblib.load(C.MODEL_DIR / f"{name}_final.joblib")
     clf = m.named_steps["clf"]
-    if name == "XGB" and hasattr(clf, "set_params"):
+    if name in ("XGB", "RF") and hasattr(clf, "set_params"):
         clf.set_params(device="cpu")  # GPU'da eğitilmiş model CPU'da da tahmin eder
     return m
 

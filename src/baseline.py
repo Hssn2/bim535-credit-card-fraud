@@ -1,12 +1,13 @@
 """Taban deney matrisi: 3 model × 4 dengesizlik stratejisi, varsayılan
 hiperparametreler, eğitim setinde 5 katlı stratified CV.
 
-Çalıştırma:  python -m src.baseline
+Çalıştırma:  python -m src.baseline              (üç model)
+             python -m src.baseline --model RF   (yalnızca RF; diğer satırlar korunur)
 Çıktılar:    outputs/tables/baseline_folds.csv   (her kat ayrı)
              outputs/tables/baseline_summary.csv (ortalama ± std, süre)
              outputs/models/baseline_oof.npz     (kat dışı olasılıklar)
 """
-import sys
+import argparse
 
 import numpy as np
 import pandas as pd
@@ -47,6 +48,21 @@ def run(models=("LR", "RF", "XGB"), strategies=tuple(C.STRATEGIES), verbose=True
                       f"süre {fit_s:.1f}s/kat", flush=True)
     folds_df = pd.concat(fold_rows, ignore_index=True)
     summary_df = pd.DataFrame(summary_rows)
+    if set(models) != {"LR", "RF", "XGB"} and SUMMARY_CSV.exists():
+        # Yalnızca istenen modellerin satırlarını değiştir.
+        old_s, old_f = pd.read_csv(SUMMARY_CSV), pd.read_csv(FOLDS_CSV)
+        summary_df = pd.concat([old_s[~old_s.model.isin(models)], summary_df])
+        folds_df = pd.concat([old_f[~old_f.model.isin(models)], folds_df])
+        order = {m: i for i, m in enumerate(["LR", "RF", "XGB"])}
+        sorder = {st: i for i, st in enumerate(C.STRATEGIES)}
+        key = lambda d: d.assign(_m=d.model.map(order), _s=d.strategy.map(sorder))
+        summary_df = key(summary_df).sort_values(["_m", "_s"]).drop(columns=["_m", "_s"])
+        folds_df = key(folds_df).sort_values(["_m", "_s", "fold"]).drop(columns=["_m", "_s"])
+        if OOF_NPZ.exists():
+            old = dict(np.load(OOF_NPZ))
+            old.pop("y", None)
+            old.update(oof)
+            oof = old
     folds_df.to_csv(FOLDS_CSV, index=False)
     summary_df.to_csv(SUMMARY_CSV, index=False)
     np.savez_compressed(OOF_NPZ, y=y_train.values, **oof)
@@ -60,5 +76,7 @@ def load_or_run():
 
 
 if __name__ == "__main__":
-    run(verbose=True)
-    sys.exit(0)
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", choices=["LR", "RF", "XGB"], action="append")
+    args = ap.parse_args()
+    run(models=tuple(args.model or ["LR", "RF", "XGB"]), verbose=True)

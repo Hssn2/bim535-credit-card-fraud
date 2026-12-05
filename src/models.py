@@ -9,12 +9,29 @@ import numpy as np
 from imblearn.over_sampling import SMOTE
 from imblearn.pipeline import Pipeline
 from imblearn.under_sampling import RandomUnderSampler
-from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from xgboost import XGBClassifier
 
 from . import config as C
 from .data import make_preprocessor
+
+
+class XGBRandomForest(XGBClassifier):
+    """XGBoost'un rastgele orman modu (GPU'da çalışır).
+
+    Tek turda (n_estimators=1) num_parallel_tree ağaç büyütülür; satır ve düğüm
+    başına sütun örneklemesi yapılır. base_score=0,5 ile her yaprağın değeri
+    4·(f − 0,5) olur (f: yapraktaki ağırlıklı sahtekarlık oranı) ve XGBoost
+    paralel ağaçların ortalamasını alır. Bölünme kazancı bu durumda varyans
+    azalmasına denk düşer; yani klasik rastgele ormana karşılık gelir.
+    predict_proba, ortalama yaprak oranını (marj + 2) / 4 ile geri verir.
+    """
+
+    def predict_proba(self, X, validate_features=True, base_margin=None,
+                      iteration_range=None):
+        m = self.predict(X, output_margin=True, validate_features=validate_features)
+        p = np.clip((np.asarray(m, dtype=float) + 2.0) / 4.0, 0.0, 1.0)
+        return np.column_stack([1.0 - p, p])
 
 
 @lru_cache(maxsize=1)
@@ -49,10 +66,21 @@ def make_classifier(name, strategy, params=None, pos_weight=None):
         params.setdefault("class_weight", balanced)
         return LogisticRegression(random_state=C.SEED, **params)
     if name == "RF":
-        params.setdefault("n_estimators", 100)
-        params.setdefault("class_weight", balanced)
+        # Varsayılanlar scikit-learn RF'ye yakın: önyükleme ≈ %63,2 satır,
+        # düğüm başına ≈ √30/30 sütun, derin ağaçlar, yaprakta ~2 örnek.
+        params["num_parallel_tree"] = params.pop("n_estimators", 100)
+        params.setdefault("max_depth", 16)
+        params.setdefault("subsample", 0.632)
+        params.setdefault("colsample_bynode", 0.2)
+        params.setdefault("min_child_weight", 0.5)
+        params.setdefault("reg_lambda", 1e-5)
+        if strategy == "class_weight":
+            params.setdefault("scale_pos_weight", pos_weight)
+        params.setdefault("device", xgb_device())
         params.setdefault("n_jobs", -1)
-        return RandomForestClassifier(random_state=C.SEED, **params)
+        return XGBRandomForest(n_estimators=1, learning_rate=1.0, base_score=0.5,
+                               tree_method="hist", eval_metric="aucpr",
+                               random_state=C.SEED, **params)
     if name == "XGB":
         if strategy == "class_weight":
             params.setdefault("scale_pos_weight", pos_weight)

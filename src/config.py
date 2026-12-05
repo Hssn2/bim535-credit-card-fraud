@@ -30,7 +30,7 @@ MODEL_COLORS = {
 }
 MODEL_NAMES = {
     "LR": "Lojistik Regresyon",
-    "RF": "Random Forest",
+    "RF": "Random Forest (XGB-RF)",
     "XGB": "XGBoost",
 }
 CLASS_COLORS = {0: "#9c9c9c", 1: "#ec4647"}

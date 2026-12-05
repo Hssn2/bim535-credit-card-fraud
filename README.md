@@ -4,6 +4,16 @@ BİM 535 Makineli Öğrenme (Erciyes Üniversitesi, Bilgisayar Mühendisliği A.
 
 Kaggle kredi kartı sahtekarlığı veri setinde Lojistik Regresyon, Random Forest ve XGBoost; dört sınıf dengesizliği stratejisi (yok, sınıf ağırlığı, SMOTE, rastgele alt örnekleme) ve Optuna ile hiperparametre ayarı altında karşılaştırılır. Ana metrik PR-AUC'dir.
 
+> **Random Forest uygulaması.** Random Forest, XGBoost'un rastgele orman modu ile
+> (`num_parallel_tree`, tek tur, satır ve düğüm başına sütun örneklemesi) GPU'da
+> eğitilir. `base_score=0,5` ile yaprak değerleri yapraktaki sahtekarlık oranına
+> doğrusal bağlıdır ve ağaçların ortalaması alınır; bölünme ölçütü varyans
+> azalmasıdır. Olasılık, klasik RF'deki gibi ağaçların yaprak oranlarının
+> ortalamasıdır (`src/models.py`, `XGBRandomForest`). scikit-learn
+> `RandomForestClassifier` ile alınan ilk taban sonuçlar karşılaştırma için
+> `outputs/tables/baseline_*_rf_sklearn.csv` dosyalarında duruyor; CPU'da tek
+> Optuna denemesi 30 dakikayı aşabildiği için ayarda bu sürüm kullanıldı.
+
 ## Veri seti
 
 - Kaynak: [Credit Card Fraud Detection (Kaggle, mlg-ulb)](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud)
@@ -43,7 +53,7 @@ Ağır hesaplamalar komut satırından çalışır, notebook'lar sonuçlarını 
 
 ```bash
 python -m src.baseline     # 3 model × 4 strateji, 5 katlı CV
-python -m src.tuning       # Optuna: LR 100, XGBoost 100, RF 50 deneme
+python -m src.tuning       # Optuna: LR 100, XGBoost 100, RF 100 deneme
 python -m src.benchmark    # en iyi ayarlarla eğitim süresi, XGBoost CPU ve GPU
 ```
 

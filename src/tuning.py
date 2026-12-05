@@ -17,7 +17,7 @@ Test seti burada hiç kullanılmaz (04_evaluation).
 Çalıştırma:
     python -m src.tuning                      # üç model, varsayılan deneme sayıları
     python -m src.tuning --model XGB          # tek model
-    python -m src.tuning --model RF --trials 50 --timeout 7200
+    python -m src.tuning --model RF --trials 100 --timeout 7200
 
 Çalışma yarıda kesilirse aynı komut kaldığı yerden devam eder
 (denemeler outputs/optuna.db içinde tutulur).
@@ -42,11 +42,11 @@ from .data import load_split
 from .evaluate import best_threshold, cv_oof
 from .models import make_pipeline, xgb_device
 
-N_TRIALS = {"LR": 100, "RF": 50, "XGB": 100}
+N_TRIALS = {"LR": 100, "RF": 100, "XGB": 100}
 TUNE_STRATEGIES = ["none", "class_weight", "smote"]
-# RF v2: v1 arama uzayı CPU'da çok yavaştı (tek deneme 30 dk'yı aşabiliyordu);
-# ağaç sayısı 400 ile, özellik oranı sqrt/log2/0,3 ile sınırlandı.
-STUDY_VERSION = {"LR": "v1", "XGB": "v1", "RF": "v2"}
+# RF v1 (scikit-learn, CPU) pratik değildi: tek deneme 30 dakikayı aşabiliyordu.
+# RF v3: XGBoost'un rastgele orman modu, GPU'da (bkz. models.make_classifier).
+STUDY_VERSION = {"LR": "v1", "XGB": "v1", "RF": "v3"}
 
 DB_PATH = C.ROOT / "outputs" / "optuna.db"
 BEST_JSON = C.TABLE_DIR / "tuning_best.json"
@@ -74,15 +74,15 @@ def suggest(trial, name, pos_weight):
         }
     elif name == "RF":
         clf = {
-            "n_estimators": trial.suggest_int("n_estimators", 100, 400, step=50),
-            "max_depth": trial.suggest_int("max_depth", 4, 30),
-            "min_samples_leaf": trial.suggest_int("min_samples_leaf", 1, 20),
-            "max_features": trial.suggest_categorical(
-                "max_features", ["sqrt", "log2", 0.3]),
+            "n_estimators": trial.suggest_int("n_estimators", 100, 600, step=50),
+            "max_depth": trial.suggest_int("max_depth", 8, 24),
+            "subsample": trial.suggest_float("subsample", 0.4, 1.0),
+            "colsample_bynode": trial.suggest_float("colsample_bynode", 0.1, 0.6),
+            "min_child_weight": trial.suggest_float("min_child_weight", 0.25, 10.0, log=True),
         }
         if strategy == "class_weight":
-            clf["class_weight"] = trial.suggest_categorical(
-                "rf_class_weight", ["balanced", "balanced_subsample"])
+            clf["scale_pos_weight"] = trial.suggest_float(
+                "scale_pos_weight", 1.0, pos_weight, log=True)
     elif name == "XGB":
         clf = {
             "n_estimators": trial.suggest_int("n_estimators", 200, 2000, step=100),
@@ -230,7 +230,7 @@ def finalize(name, study, X, y):
                                     if t.duration)),
         "cv_fit_seconds": cv_fit,
         "final_fit_seconds": final_fit,
-        "xgb_device": xgb_device() if name == "XGB" else None,
+        "xgb_device": xgb_device() if name in ("XGB", "RF") else None,
     }
     log.info(f"{name}: en iyi #{best.number} {strategy} | CV PR-AUC "
              f"{info['cv_pr_auc']:.4f} ± {info['cv_pr_auc_std']:.4f} | eşik {thr:.4f} "

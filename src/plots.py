@@ -437,6 +437,7 @@ PARAM_NAMES = {
     "subsample": "Satır örnekleme", "colsample_bytree": "Sütun örnekleme",
     "min_child_weight": "En küçük çocuk ağırlığı", "scale_pos_weight": "scale_pos_weight",
     "smote_k": "SMOTE k", "smote_ratio": "SMOTE oranı",
+    "colsample_bynode": "Düğüm başına sütun oranı",
 }
 
 
@@ -526,18 +527,19 @@ def plot_param_importance(importances, models=("LR", "RF", "XGB"), top=8):
 
 def plot_train_time(tt):
     """tt: outputs/tables/train_time.csv"""
-    order = ["LR (CPU)", "RF (CPU)", "XGB (CPU)", "XGB (CUDA)"]
+    order = ["LR (CPU)", "RF (CPU)", "RF (CUDA)", "XGB (CPU)", "XGB (CUDA)"]
     g = tt.groupby("label")["seconds"].agg(["median", "min", "max"])
     g = g.reindex([o for o in order if o in g.index])
     names = {"LR (CPU)": "Lojistik Regresyon · CPU", "RF (CPU)": "Random Forest · CPU",
+             "RF (CUDA)": "Random Forest · GPU",
              "XGB (CPU)": "XGBoost · CPU", "XGB (CUDA)": "XGBoost · GPU"}
-    fig, ax = plt.subplots(figsize=(7.2, 3.0))
+    fig, ax = plt.subplots(figsize=(7.2, 0.62 * len(g) + 0.8))
     ys = np.arange(len(g))[::-1]
     for y, (lab, row) in zip(ys, g.iterrows()):
         model = lab.split(" ")[0]
         gpu = "CUDA" in lab
         ax.barh(y, row["median"], height=0.58, color=C.MODEL_COLORS[model],
-                alpha=1 if gpu or model != "XGB" else 0.45)
+                alpha=1 if gpu or model == "LR" else 0.45)
         ax.plot([row["min"], row["max"]], [y, y], color=C.INK, lw=1)
         ax.text(row["max"] * 1.12, y, f"{tr_float(row['median'], 1)} sn", va="center",
                 fontsize=9.5, color=C.INK)
@@ -552,7 +554,12 @@ def plot_train_time(tt):
     ax.grid(axis="y", visible=False)
     cpu = str(tt["cpu"].iloc[0])
     gpu_name = tt["gpu"].dropna().iloc[0] if tt["gpu"].notna().any() else "yok"
-    if "XGB (CUDA)" in g.index:
+    if "XGB (CUDA)" in g.index and "RF (CUDA)" in g.index:
+        kx = g.loc["XGB (CPU)", "median"] / g.loc["XGB (CUDA)", "median"]
+        kr = g.loc["RF (CPU)", "median"] / g.loc["RF (CUDA)", "median"]
+        title = (f"GPU eğitimi XGBoost'ta {tr_float(kx, 1)}, Random Forest'ta "
+                 f"{tr_float(kr, 1)} kat hızlandırıyor")
+    elif "XGB (CUDA)" in g.index:
         k = g.loc["XGB (CPU)", "median"] / g.loc["XGB (CUDA)", "median"]
         title = f"GPU, XGBoost eğitimini CPU'ya göre {tr_float(k, 1)} kat hızlandırıyor"
     else:
@@ -728,7 +735,7 @@ def plot_feature_importance(models, feature_names, top=15):
         ax.grid(False)
         ax.tick_params(axis="y", length=0, labelsize=9, labelcolor=C.INK)
         ax.set_xlim(0, s.max() * 1.25)
-        kind = "ortalama safsızlık azalması" if m == "RF" else "kazanç (gain)"
+        kind = "kazanç (gain)"
         ax.set_title(f"{C.MODEL_NAMES[m]}  ·  {kind}", fontsize=10, loc="left")
     same = tops["RF"] == tops["XGB"]
     title = (f"İki model de en çok {tops['RF']}'e dayanıyor" if same else

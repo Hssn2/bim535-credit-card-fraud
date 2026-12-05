@@ -1,5 +1,5 @@
 """Eğitim süresi ölçümü: en iyi ayarlarla her model tüm eğitim setinde
-3 kez eğitilir; XGBoost hem CPU'da hem (varsa) GPU'da ölçülür.
+3 kez eğitilir; RF (XGB-RF) ve XGBoost hem CPU'da hem (varsa) GPU'da ölçülür.
 
 Çalıştırma:  python -m src.benchmark      (src.tuning bittikten sonra)
 Çıktı:       outputs/tables/train_time.csv
@@ -50,9 +50,9 @@ def gpu_name():
 def main():
     best = json.loads(BEST_JSON.read_text(encoding="utf-8"))
     X, _, y, _ = load_split()
-    runs = [(m, None) for m in ("LR", "RF")] + [("XGB", "cpu")]
+    runs = [("LR", None), ("RF", "cpu"), ("XGB", "cpu")]
     if xgb_device() == "cuda":
-        runs.append(("XGB", "cuda"))
+        runs += [("RF", "cuda"), ("XGB", "cuda")]
     rows = []
     for name, device in runs:
         b = best[name]
